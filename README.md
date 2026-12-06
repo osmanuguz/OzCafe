@@ -1,11 +1,24 @@
-# ☕ OzCafe — Şefin Kafe İmparatorluğu
+# ☕ OzCafe — Gerçekçi Türk Kıraathanesi & Kafe İmparatorluğu
 
-**Cafeland** tarzı, tarayıcıda çalışan 2.5D izometrik kafe işletme, yemek/kahve pişirme, dekorasyon ve müşteri yönetimi web oyunu.
+**OzCafe**, Cafeland tarzında 2.5D izometrik, 60 FPS akıcı çalışan, gerçekçi Türk kıraathanesi atmosferine sahip web tabanlı bir kafe işletme ve masa oyunu simülasyonudur.
 
-## Özellikler
-- **2.5D Kafe Tuvali:** Canlı yürüyen müşteriler, personel, buhar efektleri, tabak yığınları ve gündüz/akşam atmosferi.
-- **12+ Özel Tarif:** Türk Kahvesi, Latte Art, Kruvasan, Cheesecake, Çilekli Milkshake, Tiramisu, Avokado Tost, Waffle, Şef Pastası ve daha fazlası.
-- **Mağaza & Kafe Tasarımı:** Ocak, espresso makinesi, servis tezgâhı, masa ve popülerlik artıran dekorları doğrudan kafe ızgarasına yerleştir.
-- **Personel Ekibi:** Otomatik servis yapan Garson, otomatik kahve pişiren Barista ve yemek hazırlayan Şef Yardımcısı.
-- **VIP Müşteriler & Kafe Partisi:** Fenomen ve Gurme müşteriler, 2x bahşişli Parti Modu, Katering toplu sipariş kamyonu.
-- **Görevler, Genişletme & Otomatik Kayıt:** Günlük görevler, kafe alanı büyütme ve `localStorage` kalıcı kayıt + çevrimdışı kazanç.
+## ✨ Özellikler
+- **Gerçekçi Türk Kıraathanesi & Canlı Cadde (60 FPS):** Ceviz parke zemin, ahşap lambri duvarlar, kemerli pencereler, pirinç çay semaveri, kırmızı-beyaz tente, yeşil çuhalı oyun masaları, akşam şehri silueti, asfalt bulvar, yoldan geçen sarı TAKSİ/arabalar ve yayalar.
+- **4 Oynanabilir Kıraathane Oyunu + Turnuva Bahis Masası:**
+  - **🎲 Okey** (14 taşlı ıstaka, Okey jokeri, Seri/Per dizme)
+  - **🃏 Pişti** (52 kart, Vale toplama, tek kart Pişti +10)
+  - **🌈 UNO** (4 renk, `+2`, `⊘ Pas`, `★ Wild`)
+  - **🎯 Tavla** (Gerçek zar, çift zar, pul kırma ve toplama)
+  - **🏆 Turnuva Bahis Masası** (`Ücretsiz / 50 / 150 / 300 🪙` + Turnuva Kupası)
+- **Canlı Müzik Kutusu (Jukebox) & Müşteri Şarkı Talepleri:** Web Audio API ile sıfır gecikmeli 6 canlı melodi (*Hicaz Fasıl*, *Anadolu Bağlama Havası*, *Lo-Fi Kahve Cazı*, *Akşam Bossa Nova*, *Nostaljik 90'lar Pop*, *Neşeli Kıraathane Ritmi*) ve kabul edildiğinde ödül veren müşteri şarkı istekleri.
+- **Canlı Atmosfer & Etkinlikler:**
+  - **☀️ / 🌆 / 🌧️ Gündüz, Akşam ve Yağmur Döngüsü** (Yağmurda sıcak çay & içecek satışları +%50!)
+  - **📺⚽ Derbi Günü** (Dev Ekran Kıraathane TV ile 2x bahşiş ve taraftar akını)
+  - **🐱 Kafe Kedisi (Tekir)** (Tıkla sev, mırlasın, Altın + Hype + XP kazan)
+  - **💬 Müşteri Sohbet Balonları & 📓 Veresiye Defteri** (Müdavim hesaplarını +%40 bahşişle tahsil et)
+  - **🎡 Günlük Çarkıfelek**, **🎨 3 Kafe Teması** (*Kıraathane*, *3. Nesil Modern Kahveci*, *Boğaz Terası*) ve **🏅 6 Başarım Rozeti**
+
+## 🚀 GitHub Pages ile Canlı Yayınlama
+1. GitHub reposunda **Settings → Pages** bölümüne gidin.
+2. **Source** olarak `Deploy from a branch`, dal olarak `main` (`/ (root)`) seçip **Save** butonuna basın.
+3. 1 dakika içinde oyun `https://osmanuguz.github.io/OzCafe/` adresinden telefon ve bilgisayardan direkt oynanabilir olur!
