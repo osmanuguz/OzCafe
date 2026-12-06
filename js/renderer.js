@@ -863,9 +863,9 @@ export class CafeRenderer {
     drawDoorLeaf(doorLeft, doorMid, 8, -9);
     drawDoorLeaf(doorRight, doorMid, 10, -7);
 
-    // Small glowing "AÇIK" plaque when doors are closed
+    // Small glowing "AÇIK" plaque clearly visible below the awning
     if (!customerNearDoor) {
-      const signPt = lift(doorMid, 27);
+      const signPt = lift(doorMid, 20);
       ctx.fillStyle = '#14532d';
       ctx.strokeStyle = '#fde047';
       ctx.lineWidth = 1;
@@ -1007,7 +1007,7 @@ export class CafeRenderer {
     this.drawStreetLamp(this.gridToScreen(N + 1.0, 2.0));
 
     this.drawTree(this.gridToScreen(-0.8, N + 0.9), 0.95);
-    this.drawTree(this.gridToScreen(N + 0.9, N + 0.9), 0.9);
+    this.drawTree(this.gridToScreen(N + 1.15, N + 0.45), 0.88);
 
     // Realistic Animated Pedestrians on BOTH Sidewalks (front & right)
     for (const w of game.streetWalkers) {
