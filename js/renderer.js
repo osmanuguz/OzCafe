@@ -241,7 +241,7 @@ export class CafeRenderer {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, this.w, this.h);
 
-    // Sun glow in sunny mode
+    // Sun / Crescent Moon & Soft Sky Atmosphere (clean horizon — no clunky 2D boxes!)
     if (isSunny) {
       const sunGrad = ctx.createRadialGradient(this.w * 0.14, 52, 8, this.w * 0.14, 52, 76);
       sunGrad.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
@@ -250,45 +250,70 @@ export class CafeRenderer {
       ctx.beginPath();
       ctx.arc(this.w * 0.14, 52, 76, 0, Math.PI * 2);
       ctx.fill();
-    }
-
-    // Distant Istanbul neighborhood buildings along the horizon
-    const skylineY = Math.max(48, this.originY - this.tileH * 1.6);
-    const buildings = [
-      { x: 0.02, w: 0.08, h: 95, col: '#2c3042' },
-      { x: 0.09, w: 0.09, h: 120, col: '#35384b' },
-      { x: 0.17, w: 0.07, h: 85, col: '#292e40' },
-      { x: 0.24, w: 0.08, h: 110, col: '#3b3749' },
-      { x: 0.68, w: 0.08, h: 115, col: '#36394c' },
-      { x: 0.76, w: 0.09, h: 130, col: '#2d3144' },
-      { x: 0.85, w: 0.08, h: 96, col: '#383649' },
-      { x: 0.92, w: 0.09, h: 112, col: '#2a2f41' },
-    ];
-    for (const b of buildings) {
-      const bx = b.x * this.w;
-      const bw = b.w * this.w;
-      const by = skylineY - b.h + 55;
-      ctx.fillStyle = b.col;
-      ctx.fillRect(bx, by, bw, b.h + 40);
-      // Warm apartment windows
-      ctx.fillStyle = 'rgba(253, 224, 71, 0.42)';
-      for (let wy = by + 10; wy < by + b.h - 10; wy += 16) {
-        for (let wx = bx + 8; wx < bx + bw - 10; wx += 14) {
-          if (((wx + wy) | 0) % 3 !== 0) {
-            ctx.fillRect(wx, wy, 7, 9);
-          }
-        }
+      // Soft daytime clouds
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      for (const cl of [
+        { x: 0.25, y: 42, r: 22 },
+        { x: 0.55, y: 34, r: 26 },
+        { x: 0.82, y: 48, r: 24 },
+      ]) {
+        const cx = this.w * cl.x;
+        ctx.beginPath();
+        ctx.arc(cx, cl.y, cl.r, 0, Math.PI * 2);
+        ctx.arc(cx + cl.r * 0.9, cl.y + 4, cl.r * 0.78, 0, Math.PI * 2);
+        ctx.arc(cx - cl.r * 0.85, cl.y + 5, cl.r * 0.72, 0, Math.PI * 2);
+        ctx.fill();
       }
+    } else if (!isRain) {
+      // Soft evening stars & warm crescent moon
+      ctx.fillStyle = 'rgba(254, 249, 195, 0.75)';
+      for (let i = 0; i < 18; i++) {
+        const sx = ((i * 137) % 94 + 3) * 0.01 * this.w;
+        const sy = 14 + ((i * 53) % 72);
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(this.w * 0.88, 48, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2a3c54';
+      ctx.beginPath();
+      ctx.arc(this.w * 0.88 + 6, 44, 14, 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    // Lush park courtyard around the cafe
+    // Lush park & neighborhood block ground around the cafe
     this.drawQuad(
-      this.gridToScreen(-3.2, -2.5),
-      this.gridToScreen(N + 4.5, -2.5),
-      this.gridToScreen(N + 4.5, N + 4.5),
-      this.gridToScreen(-3.2, N + 4.5),
-      '#3a5f3d'
+      this.gridToScreen(-6.5, -6.5),
+      this.gridToScreen(N + 6.5, -6.5),
+      this.gridToScreen(N + 6.5, N + 6.5),
+      this.gridToScreen(-6.5, N + 6.5),
+      isSunny ? '#497343' : '#325236'
     );
+
+    // Orderly 2.5D Isometric Turkish Neighborhood Houses (Kadıköy / Balat style)
+    const isNight = !isSunny;
+    // Back-left street row (behind left wall of cafe)
+    this.drawIsoHouse(-3.8, -0.4, 2.2, 2.4, 3, {
+      left: '#c87d55', right: '#e09a72', roof: '#9a3412', awning: '#15803d',
+    }, 'FIRIN', isNight);
+    this.drawIsoHouse(-3.8, 2.6, 2.2, 2.4, 2, {
+      left: '#d4b88c', right: '#ead4b0', roof: '#b45309', awning: '#b91c1c',
+    }, 'BAKKAL', isNight);
+    this.drawIsoHouse(-3.8, 5.6, 2.2, 2.2, 2, {
+      left: '#7c9a8b', right: '#9bb8a9', roof: '#9a3412', awning: '#1d4ed8',
+    }, 'MANAV', isNight);
+
+    // Back-right street row (behind right wall of cafe)
+    this.drawIsoHouse(-0.4, -3.7, 2.4, 2.2, 3, {
+      left: '#c48f7b', right: '#dcab98', roof: '#7c2d12', awning: '#9f1239',
+    }, 'PASTANE', isNight);
+    this.drawIsoHouse(2.6, -3.7, 2.4, 2.2, 2, {
+      left: '#ccb693', right: '#e5d2b3', roof: '#9a3412', awning: '#0f766e',
+    }, 'KİTAPÇI', isNight);
+    this.drawIsoHouse(5.6, -3.7, 2.2, 2.2, 3, {
+      left: '#8da1b9', right: '#abc0d6', roof: '#7c2d12', awning: '#b45309',
+    }, 'BERBER', isNight);
 
     // Stone Sidewalk apron wrapping the front-left & front-right of the cafe
     this.drawQuad(
@@ -390,6 +415,138 @@ export class CafeRenderer {
     this.drawTree(this.gridToScreen(-1.3, 1.2), 1.05);
     this.drawTree(this.gridToScreen(1.4, -1.3), 0.95);
     this.drawTree(this.gridToScreen(N + 0.2, -1.2), 1.0);
+  }
+
+  drawIsoHouse(gx, gy, wTiles, dTiles, floors, pal, shopLabel, isNight) {
+    const ctx = this.ctx;
+    const pTop = this.gridToScreen(gx, gy);
+    const pRight = this.gridToScreen(gx + wTiles, gy);
+    const pBot = this.gridToScreen(gx + wTiles, gy + dTiles);
+    const pLeft = this.gridToScreen(gx, gy + dTiles);
+
+    const floorH = Math.max(20, this.tileH * 0.72);
+    const totalH = floorH * floors;
+    const roofPeakH = this.tileH * 0.78;
+
+    const lift = (pt, dy) => ({ x: pt.x, y: pt.y - dy });
+
+    // Soft ground shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+    ctx.beginPath();
+    ctx.moveTo(pLeft.x - 6, pLeft.y + 4);
+    ctx.lineTo(pBot.x, pBot.y + 8);
+    ctx.lineTo(pRight.x + 8, pRight.y + 4);
+    ctx.lineTo(pTop.x, pTop.y);
+    ctx.closePath();
+    ctx.fill();
+
+    // Left facade (facing front-left)
+    this.drawQuad(
+      pLeft,
+      pBot,
+      lift(pBot, totalH),
+      lift(pLeft, totalH),
+      pal.left,
+      'rgba(30, 18, 10, 0.45)',
+      1.2
+    );
+
+    // Right facade (facing front-right)
+    this.drawQuad(
+      pBot,
+      pRight,
+      lift(pRight, totalH),
+      lift(pBot, totalH),
+      pal.right,
+      'rgba(30, 18, 10, 0.45)',
+      1.2
+    );
+
+    // Stone foundation plinth
+    const baseH = 7;
+    this.drawQuad(pLeft, pBot, lift(pBot, baseH), lift(pLeft, baseH), '#57534e');
+    this.drawQuad(pBot, pRight, lift(pRight, baseH), lift(pBot, baseH), '#78716c');
+
+    // Isometric windows on each floor (aligned cleanly to wall slope)
+    const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    const winFill = isNight ? '#fde047' : '#bae6fd';
+    const winFrame = '#3f2a1d';
+
+    for (let f = 0; f < floors; f++) {
+      const yBase = f * floorH + floorH * 0.28;
+      const yTop = f * floorH + floorH * 0.78;
+      // Skip ground-floor left windows if shop awning occupies it
+      for (const t0 of [0.18, 0.58]) {
+        const t1 = t0 + 0.22;
+        if (f > 0) {
+          // Left wall windows
+          const wl1 = lift(lerp(pLeft, pBot, t0), yBase);
+          const wl2 = lift(lerp(pLeft, pBot, t1), yBase);
+          const wl3 = lift(lerp(pLeft, pBot, t1), yTop);
+          const wl4 = lift(lerp(pLeft, pBot, t0), yTop);
+          this.drawQuad(wl1, wl2, wl3, wl4, winFill, winFrame, 1.4);
+        }
+        // Right wall windows
+        const wr1 = lift(lerp(pBot, pRight, t0), yBase);
+        const wr2 = lift(lerp(pBot, pRight, t1), yBase);
+        const wr3 = lift(lerp(pBot, pRight, t1), yTop);
+        const wr4 = lift(lerp(pBot, pRight, t0), yTop);
+        this.drawQuad(wr1, wr2, wr3, wr4, f === 0 ? '#fef3c7' : winFill, winFrame, 1.4);
+      }
+    }
+
+    // Ground-floor Turkish shop awning on left facade
+    const awY = floorH * 0.88;
+    const awA = lift(lerp(pLeft, pBot, 0.08), awY);
+    const awB = lift(lerp(pLeft, pBot, 0.92), awY);
+    this.drawQuad(
+      awA,
+      awB,
+      { x: awB.x - 5, y: awB.y + 9 },
+      { x: awA.x - 5, y: awA.y + 9 },
+      pal.awning,
+      'rgba(0,0,0,0.35)',
+      1
+    );
+    if (shopLabel) {
+      const mid = lerp(awA, awB, 0.5);
+      ctx.fillStyle = '#fefce8';
+      ctx.font = '800 7.5px Segoe UI';
+      ctx.textAlign = 'center';
+      ctx.fillText(shopLabel, mid.x - 2, mid.y + 6);
+    }
+
+    // Pitched Terracotta Tiled Roof (pyramid-gable hybrid aligned to isometric footprint)
+    const rTop = lift(pTop, totalH);
+    const rRight = lift(pRight, totalH);
+    const rBot = lift(pBot, totalH);
+    const rLeft = lift(pLeft, totalH);
+    const ridgeA = { x: (rTop.x + rLeft.x) * 0.5, y: (rTop.y + rLeft.y) * 0.5 - roofPeakH };
+    const ridgeB = { x: (rRight.x + rBot.x) * 0.5, y: (rRight.y + rBot.y) * 0.5 - roofPeakH };
+
+    // Back roof slope
+    this.drawQuad(rTop, rRight, ridgeB, ridgeA, '#7c2d12', '#431407', 1);
+    // Front roof slope
+    this.drawQuad(rLeft, rBot, ridgeB, ridgeA, pal.roof, '#431407', 1.2);
+    // Right gable triangle
+    ctx.beginPath();
+    ctx.moveTo(rBot.x, rBot.y);
+    ctx.lineTo(rRight.x, rRight.y);
+    ctx.lineTo(ridgeB.x, ridgeB.y);
+    ctx.closePath();
+    ctx.fillStyle = pal.right;
+    ctx.fill();
+    ctx.strokeStyle = '#431407';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Cute brick chimney
+    const chX = (ridgeA.x + ridgeB.x) * 0.5;
+    const chY = (ridgeA.y + ridgeB.y) * 0.5;
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(chX - 4, chY - 9, 8, 11);
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(chX - 5, chY - 10, 10, 2.5);
   }
 
   drawBuildingBase(N) {
