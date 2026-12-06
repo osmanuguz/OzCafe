@@ -1,4 +1,5 @@
 export const RECIPES = [
+  { id: 'cay', name: 'İnce Belli Demli Çay', icon: '🫖', station: 'espresso', unlockLv: 1, cookSec: 3, cost: 6, price: 18, portions: 5, xp: 12 },
   { id: 'turk_kahvesi', name: 'Türk Kahvesi', icon: '☕', station: 'espresso', unlockLv: 1, cookSec: 4, cost: 10, price: 24, portions: 4, xp: 14 },
   { id: 'kruvasan', name: 'Tereyağlı Kruvasan', icon: '🥐', station: 'stove', unlockLv: 1, cookSec: 5, cost: 14, price: 30, portions: 4, xp: 18 },
   { id: 'latte', name: 'Latte Art', icon: '🥛', station: 'espresso', unlockLv: 1, cookSec: 6, cost: 18, price: 36, portions: 5, xp: 22 },
@@ -18,6 +19,7 @@ export const SHOP_ITEMS = [
   { id: 'espresso', name: 'Espresso Makinesi', icon: '☕', type: 'espresso', price: 160, pop: 5, desc: 'Kahve ve soğuk içecek istasyonu.' },
   { id: 'counter', name: 'Servis Tezgâhı', icon: '🍽️', type: 'counter', price: 110, pop: 3, desc: 'Pişen yemekleri müşterilere sunar.' },
   { id: 'table_wood', name: 'Ahşap Kafe Masası', icon: '🪑', type: 'table', price: 95, pop: 4, tipBonus: 0, desc: 'Müşterilerin oturup yediği sıcak masa.' },
+  { id: 'table_game', name: 'Yeşil Çuhalı Oyun Masası', icon: '🎲', type: 'game_table', price: 180, pop: 15, tipBonus: 0.2, desc: 'Okey, Pişti ve UNO oynanabilen gerçek kıraathane masası!' },
   { id: 'table_lux', name: 'Mermer VIP Masa', icon: '🛋️', type: 'table', price: 240, pop: 12, tipBonus: 0.25, desc: '+%25 bahşiş ve yüksek popülerlik sağlar.' },
   { id: 'decor_plant', name: 'Monstera Bitkisi', icon: '🪴', type: 'decor', price: 75, pop: 8, desc: 'Kafeye ferahlık ve +8 popülerlik katar.' },
   { id: 'decor_neon', name: 'Neon Kahve Tabelası', icon: '✨', type: 'decor', price: 190, pop: 18, desc: 'Akşamları parlar, +18 popülerlik verir.' },

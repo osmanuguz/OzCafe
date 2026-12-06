@@ -1,4 +1,5 @@
 import { sfx } from './audio.js';
+import { SONGS, jukebox } from './music.js';
 import {
   CAFE_RANKS,
   CUSTOMER_TYPES,
@@ -15,17 +16,20 @@ import {
 const SAVE_KEY = 'ozcafe_save_v1';
 
 export class OzCafeGame {
-  constructor(renderer, onUIUpdate, onToast, onOpenRecipeModal) {
+  constructor(renderer, onUIUpdate, onToast, onOpenRecipeModal, onOpenMiniGames) {
     this.renderer = renderer;
     this.onUIUpdate = onUIUpdate;
     this.onToast = onToast;
     this.onOpenRecipeModal = onOpenRecipeModal;
+    this.onOpenMiniGames = onOpenMiniGames;
 
     this.time = 0;
     this.speed = 1;
     this.partyTimer = 0;
     this.spawnCooldown = 1.2;
     this.autoSaveTimer = 0;
+    this.songRequestTimer = 9;
+    this.pendingSongRequest = null;
 
     this.placingItemId = null;
     this.hoverTile = null;
@@ -34,6 +38,15 @@ export class OzCafeGame {
     this.staffAgents = [];
     this.particles = [];
     this.floatingTexts = [];
+    this.streetCars = [
+      { pos: 0.1, speed: 0.085, dir: 1, color: '#facc15', type: 'taxi' },
+      { pos: 0.62, speed: 0.068, dir: 1, color: '#ef4444', type: 'car' },
+      { pos: 0.85, speed: 0.075, dir: -1, color: '#38bdf8', type: 'van' },
+    ];
+    this.streetWalkers = [
+      { pos: 0.2, speed: 0.032, dir: 1, color: '#f472b6', phase: 0 },
+      { pos: 0.72, speed: 0.028, dir: -1, color: '#34d399', phase: 2 },
+    ];
     this._nextCustId = 1;
 
     this.state = this._createDefaultState();
@@ -63,9 +76,10 @@ export class OzCafeGame {
         { id: 'o3', itemId: 'counter', type: 'counter', gx: 1, gy: 2, dishId: 'kruvasan', portions: 4 },
         { id: 'o4', itemId: 'counter', type: 'counter', gx: 3, gy: 2, dishId: 'turk_kahvesi', portions: 4 },
         { id: 'o5', itemId: 'table_wood', type: 'table', gx: 1, gy: 5, occupiedBy: null, dirty: false },
-        { id: 'o6', itemId: 'table_wood', type: 'table', gx: 3, gy: 5, occupiedBy: null, dirty: false },
+        { id: 'o6', itemId: 'table_game', type: 'game_table', gx: 3, gy: 5, occupiedBy: null, dirty: false },
         { id: 'o7', itemId: 'table_wood', type: 'table', gx: 5, gy: 4, occupiedBy: null, dirty: false },
         { id: 'o8', itemId: 'decor_plant', type: 'decor', gx: 6, gy: 1 },
+        { id: 'o9', itemId: 'decor_jukebox', type: 'decor', gx: 5, gy: 0 },
       ],
     };
   }
@@ -255,7 +269,7 @@ export class OzCafeGame {
         newObj.dishId = null;
         newObj.portions = 0;
       }
-      if (item.type === 'table') {
+      if (item.type === 'table' || item.type === 'game_table') {
         newObj.occupiedBy = null;
         newObj.dirty = false;
       }
@@ -285,8 +299,10 @@ export class OzCafeGame {
         const left = Math.ceil(obj.cooking.duration - obj.cooking.elapsed);
         this.onToast(`Pişiyor... (${left} sn kaldı)`);
       }
-    } else if (obj.type === 'table' && obj.dirty) {
+    } else if ((obj.type === 'table' || obj.type === 'game_table') && obj.dirty) {
       this.cleanTable(obj);
+    } else if (obj.type === 'game_table') {
+      if (this.onOpenMiniGames) this.onOpenMiniGames('okey');
     } else if (obj.type === 'counter') {
       if (obj.dishId && obj.portions > 0) {
         const rec = getRecipeById(obj.dishId);
@@ -354,6 +370,33 @@ export class OzCafeGame {
     this.spawnFloat(`🧹 +${bonus} 🪙`, p.x, p.y - 12, '#fde047');
     if (!byStaff) sfx.clean();
     this.onUIUpdate();
+  }
+
+  acceptSongRequest() {
+    const req = this.pendingSongRequest;
+    if (!req) return;
+    jukebox.playSong(req.song.id);
+    this.state.coins += req.rewardCoins;
+    this.state.hype = Math.min(100, this.state.hype + req.rewardHype);
+    this.pendingSongRequest = null;
+    sfx.coin();
+    this.onToast(`🎵 "${req.song.title}" çalıyor! +${req.rewardCoins} 🪙 ve +%${req.rewardHype} Hype`);
+    this.onUIUpdate();
+  }
+
+  rejectSongRequest() {
+    this.pendingSongRequest = null;
+    this.onUIUpdate();
+  }
+
+  awardMiniGameWin(gameName, coins, xp) {
+    this.state.coins += coins;
+    this.addXp(xp);
+    this.state.hype = Math.min(100, this.state.hype + 18);
+    sfx.levelUp();
+    this.save();
+    this.onUIUpdate();
+    this.onToast(`🏆 ${gameName} kazandın! +${coins} 🪙 ve +${xp} XP!`);
   }
 
   triggerParty() {
@@ -539,6 +582,38 @@ export class OzCafeGame {
       if (ft.life <= 0) this.floatingTexts.splice(i, 1);
     }
 
+    // Street cars & pedestrians animation (60fps lightweight)
+    for (const car of this.streetCars) {
+      car.pos += car.speed * car.dir * rawDt;
+      if (car.pos > 1.25) car.pos = -0.25;
+      if (car.pos < -0.25) car.pos = 1.25;
+    }
+    for (const w of this.streetWalkers) {
+      w.pos += w.speed * w.dir * rawDt;
+      w.phase += rawDt * 7;
+      if (w.pos > 1.15) w.pos = -0.15;
+      if (w.pos < -0.15) w.pos = 1.15;
+    }
+
+    // Customer Song Request generator
+    if (!this.pendingSongRequest) {
+      this.songRequestTimer -= rawDt;
+      if (this.songRequestTimer <= 0) {
+        this.songRequestTimer = 22 + Math.random() * 14;
+        const candidates = SONGS.filter((s) => s.id !== jukebox.currentSong.id);
+        const pick = candidates[Math.floor(Math.random() * candidates.length)] || SONGS[0];
+        const names = ['Ahmet Bey', 'Zeynep Hanım', 'Kerem', 'Elif', 'Hasan Abi', 'Selin'];
+        this.pendingSongRequest = {
+          customerName: names[Math.floor(Math.random() * names.length)],
+          song: pick,
+          rewardCoins: 30 + this.state.level * 10,
+          rewardHype: 15,
+        };
+        sfx.pop();
+        this.onUIUpdate();
+      }
+    }
+
     // Auto-save every 15s
     this.autoSaveTimer += rawDt;
     if (this.autoSaveTimer >= 15) {
@@ -552,7 +627,7 @@ export class OzCafeGame {
       (o) => o.type === 'counter' && o.dishId && o.portions > 0
     );
     const freeTables = this.state.objects.filter(
-      (o) => o.type === 'table' && !o.occupiedBy && !o.dirty
+      (o) => (o.type === 'table' || o.type === 'game_table') && !o.occupiedBy && !o.dirty
     );
     if (!stockedCounters.length || !freeTables.length) return;
 
@@ -693,7 +768,7 @@ export class OzCafeGame {
       s.cooldown = Math.max(0.9, 3.0 - lv * 0.4);
 
       if (s.role === 'waiter') {
-        const dirtyTbl = this.state.objects.find((o) => o.type === 'table' && o.dirty);
+        const dirtyTbl = this.state.objects.find((o) => (o.type === 'table' || o.type === 'game_table') && o.dirty);
         if (dirtyTbl) {
           s.tx = dirtyTbl.gx;
           s.ty = dirtyTbl.gy + 0.5;
