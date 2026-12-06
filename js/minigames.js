@@ -13,17 +13,50 @@ const shuffle = (arr) => {
   return a;
 };
 
-export function renderMiniGameHub(container, game, initialTab = 'pisti') {
+export function renderMiniGameHub(container, game, initialTab = 'okey') {
   let active = initialTab;
+  let currentBet = 0;
 
   const draw = () => {
     container.innerHTML = '';
+
+    // Tournament Bet & Trophy Bar
+    const betBar = document.createElement('div');
+    betBar.className = 'mg-bet-bar';
+    betBar.innerHTML = `
+      <span>🏆 Turnuva Kupası: <strong>${game.state.trophies || 0}</strong> • Bahis Masası:</span>
+      <div class="mg-bet-pills">
+        ${[0, 50, 150, 300]
+          .map(
+            (b) =>
+              `<button class="mg-bet-btn ${currentBet === b ? 'active' : ''}" data-bet="${b}">${
+                b === 0 ? 'Ücretsiz' : `${b} 🪙`
+              }</button>`
+          )
+          .join('')}
+      </div>
+    `;
+    betBar.querySelectorAll('.mg-bet-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = Number(btn.dataset.bet);
+        if (val > 0 && game.state.coins < val) {
+          game.onToast(`Bu masa için en az ${val} 🪙 gerekli!`);
+          return;
+        }
+        sfx.pop();
+        currentBet = val;
+        draw();
+      });
+    });
+    container.appendChild(betBar);
+
     const tabs = document.createElement('div');
     tabs.className = 'mg-tabs';
     [
       { id: 'okey', label: '🎲 Okey' },
       { id: 'pisti', label: '🃏 Pişti' },
       { id: 'uno', label: '🌈 UNO' },
+      { id: 'tavla', label: '🎯 Tavla' },
     ].forEach((t) => {
       const b = document.createElement('button');
       b.className = `mg-tab ${active === t.id ? 'active' : ''}`;
@@ -41,9 +74,11 @@ export function renderMiniGameHub(container, game, initialTab = 'pisti') {
     stage.className = 'mg-felt';
     container.appendChild(stage);
 
-    if (active === 'okey') mountOkey(stage, game);
-    else if (active === 'pisti') mountPisti(stage, game);
-    else mountUno(stage, game);
+    const getBet = () => currentBet;
+    if (active === 'okey') mountOkey(stage, game, getBet);
+    else if (active === 'pisti') mountPisti(stage, game, getBet);
+    else if (active === 'uno') mountUno(stage, game, getBet);
+    else mountTavla(stage, game, getBet);
   };
 
   draw();
@@ -52,7 +87,7 @@ export function renderMiniGameHub(container, game, initialTab = 'pisti') {
 // ------------------------------------------------------------
 // 1. PİŞTİ (GERÇEK TÜRK PİŞTİ — 52 KART vs KIRAATHANE AI)
 // ------------------------------------------------------------
-function mountPisti(stage, game) {
+function mountPisti(stage, game, getBet) {
   const suits = ['♠', '♥', '♦', '♣'];
   const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
   let deck = [];
@@ -150,7 +185,7 @@ function mountPisti(stage, game) {
         const aiPts = calcScore(aiCaptured, aiPisti, pCaptured.length);
         if (pPts >= aiPts) {
           status = `🏆 KAZANDIN! Sen: ${pPts} puan — Rakip: ${aiPts} puan`;
-          game.awardMiniGameWin('Pişti', 100, 40);
+          game.awardMiniGameWin('Pişti', 100, 40, getBet());
         } else {
           status = `😅 Rakip kazandı. Sen: ${pPts} — Rakip: ${aiPts}. Tekrar dene!`;
         }
@@ -229,7 +264,7 @@ function mountPisti(stage, game) {
 // ------------------------------------------------------------
 // 2. OKEY (HIZLI KLASİK OKEY — 14 TAŞ ISTAKA + OKEY BİTİR)
 // ------------------------------------------------------------
-function mountOkey(stage, game) {
+function mountOkey(stage, game, getBet) {
   const colors = [
     { id: 'red', hex: '#dc2626', label: 'Kırmızı' },
     { id: 'blue', hex: '#2563eb', label: 'Mavi' },
@@ -361,7 +396,7 @@ function mountOkey(stage, game) {
     });
     stage.querySelector('#btnOkeyFinish').addEventListener('click', () => {
       if (!canFinish) return;
-      game.awardMiniGameWin('Okey', 130, 50);
+      game.awardMiniGameWin('Okey', 130, 50, getBet());
       status = '🏆 TEBRİKLER! Okey elini açtın ve +130 🪙 kazandın!';
       render();
     });
@@ -408,7 +443,7 @@ function mountOkey(stage, game) {
 // ------------------------------------------------------------
 // 3. UNO (RENKLİ KARTLAR + +2 / SKIP / WILD vs KIRAATHANE AI)
 // ------------------------------------------------------------
-function mountUno(stage, game) {
+function mountUno(stage, game, getBet) {
   const unoColors = [
     { id: 'red', hex: '#dc2626', label: 'Kırmızı' },
     { id: 'blue', hex: '#2563eb', label: 'Mavi' },
@@ -556,7 +591,7 @@ function mountUno(stage, game) {
           if (pHand.length === 0) {
             gameOver = true;
             status = '🏆 UNO KAZANDIN! +110 🪙 ve +42 XP hesabına eklendi!';
-            game.awardMiniGameWin('UNO', 110, 42);
+            game.awardMiniGameWin('UNO', 110, 42, getBet());
             render();
             return;
           }
@@ -574,6 +609,274 @@ function mountUno(stage, game) {
         })
       );
     });
+  };
+
+  init();
+}
+
+// ------------------------------------------------------------
+// 4. TAVLA (GERÇEK ZAR & PUL TAŞIMA — KIRAATHANE KLASİĞİ)
+// ------------------------------------------------------------
+function mountTavla(stage, game, getBet) {
+  // 24 points: positive = player white checkers (moves 0 -> 23 -> bear off)
+  //            negative = AI dark checkers (moves 23 -> 0 -> bear off)
+  let board = [];
+  let pBar = 0;
+  let aiBar = 0;
+  let pOff = 0;
+  let aiOff = 0;
+  let dice = [];
+  let turn = 'p';
+  let status = 'Tavla hazır! Zar At butonuna bas ve beyaz pullarını sağ alta (24) topla.';
+  let gameOver = false;
+
+  const init = () => {
+    board = new Array(24).fill(0);
+    // Classic Turkish Tavla starting setup (streamlined 15 checkers each)
+    board[0] = 2;
+    board[11] = 5;
+    board[16] = 3;
+    board[18] = 5;
+
+    board[23] = -2;
+    board[12] = -5;
+    board[7] = -3;
+    board[5] = -5;
+
+    pBar = 0;
+    aiBar = 0;
+    pOff = 0;
+    aiOff = 0;
+    dice = [];
+    turn = 'p';
+    gameOver = false;
+    status = 'Yeni Tavla eli! Zar At butonuna bas.';
+    render();
+  };
+
+  const canPlayerBearOff = () => {
+    if (pBar > 0) return false;
+    for (let i = 0; i < 18; i++) if (board[i] > 0) return false;
+    return true;
+  };
+
+  const canAiBearOff = () => {
+    if (aiBar > 0) return false;
+    for (let i = 6; i < 24; i++) if (board[i] < 0) return false;
+    return true;
+  };
+
+  const getPlayerValidDieFor = (fromIdx) => {
+    if (pBar > 0) {
+      if (fromIdx !== -1) return -1;
+      for (let i = 0; i < dice.length; i++) {
+        const dest = dice[i] - 1;
+        if (board[dest] >= -1) return i;
+      }
+      return -1;
+    }
+    if (fromIdx < 0 || board[fromIdx] <= 0) return -1;
+    for (let i = 0; i < dice.length; i++) {
+      const dest = fromIdx + dice[i];
+      if (dest < 24 && board[dest] >= -1) return i;
+      if (dest >= 24 && canPlayerBearOff()) return i;
+    }
+    return -1;
+  };
+
+  const hasAnyPlayerMove = () => {
+    if (pBar > 0) return getPlayerValidDieFor(-1) !== -1;
+    for (let i = 0; i < 24; i++) {
+      if (board[i] > 0 && getPlayerValidDieFor(i) !== -1) return true;
+    }
+    return false;
+  };
+
+  const applyPlayerMove = (fromIdx) => {
+    const dieIdx = getPlayerValidDieFor(fromIdx);
+    if (dieIdx === -1) return;
+    const step = dice.splice(dieIdx, 1)[0];
+
+    if (fromIdx === -1) {
+      pBar--;
+      const dest = step - 1;
+      if (board[dest] === -1) {
+        board[dest] = 1;
+        aiBar++;
+        status = `Kırık pulun girdi ve rakibin pulunu kırdın! 💥`;
+      } else {
+        board[dest]++;
+        status = `Kırık pulun ${dest + 1}. haneye girdi.`;
+      }
+    } else {
+      board[fromIdx]--;
+      const dest = fromIdx + step;
+      if (dest >= 24) {
+        pOff++;
+        status = `Pul topladın! (${pOff}/15)`;
+      } else if (board[dest] === -1) {
+        board[dest] = 1;
+        aiBar++;
+        status = `${dest + 1}. hanede rakip pulu kırdın! 💥`;
+      } else {
+        board[dest]++;
+        status = `Pul ${fromIdx + 1} → ${dest + 1} taşındı.`;
+      }
+    }
+    sfx.pop();
+
+    if (pOff >= 15) {
+      gameOver = true;
+      status = '🏆 TAVLA KAZANDIN! +140 🪙 ve +55 XP kazandın!';
+      game.awardMiniGameWin('Tavla', 140, 55, getBet());
+      render();
+      return;
+    }
+
+    if (dice.length === 0 || !hasAnyPlayerMove()) {
+      dice = [];
+      turn = 'ai';
+      status += ' Sıra rakipte...';
+      render();
+      setTimeout(runAiTurn, 550);
+    } else {
+      render();
+    }
+  };
+
+  const runAiTurn = () => {
+    if (gameOver) return;
+    const d1 = 1 + Math.floor(Math.random() * 6);
+    const d2 = 1 + Math.floor(Math.random() * 6);
+    let aiDice = d1 === d2 ? [d1, d1, d1, d1] : [d1, d2];
+    let moved = 0;
+
+    while (aiDice.length > 0 && !gameOver) {
+      const step = aiDice.shift();
+      if (aiBar > 0) {
+        const dest = 24 - step;
+        if (board[dest] <= 1) {
+          aiBar--;
+          if (board[dest] === 1) {
+            board[dest] = -1;
+            pBar++;
+          } else {
+            board[dest]--;
+          }
+          moved++;
+        }
+        continue;
+      }
+      // Find best AI move from highest point down
+      let didMove = false;
+      for (let i = 23; i >= 0; i--) {
+        if (board[i] < 0) {
+          const dest = i - step;
+          if (dest >= 0 && board[dest] <= 1) {
+            board[i]++;
+            if (board[dest] === 1) {
+              board[dest] = -1;
+              pBar++;
+            } else {
+              board[dest]--;
+            }
+            didMove = true;
+            moved++;
+            break;
+          } else if (dest < 0 && canAiBearOff()) {
+            board[i]++;
+            aiOff++;
+            didMove = true;
+            moved++;
+            break;
+          }
+        }
+      }
+      if (!didMove) break;
+    }
+
+    if (aiOff >= 15) {
+      gameOver = true;
+      status = '😅 Rakip pullarını önce topladı! Yeni el açıp rövanş al.';
+    } else {
+      turn = 'p';
+      status = `Rakip ${d1}-${d2} attı (${moved} hamle). Sıra sende, Zar At!`;
+    }
+    render();
+  };
+
+  const rollPlayerDice = () => {
+    if (gameOver || turn !== 'p' || dice.length > 0) return;
+    const d1 = 1 + Math.floor(Math.random() * 6);
+    const d2 = 1 + Math.floor(Math.random() * 6);
+    dice = d1 === d2 ? [d1, d1, d1, d1] : [d1, d2];
+    sfx.pop();
+    if (!hasAnyPlayerMove()) {
+      status = `Zar: ${d1}-${d2} — Geçecek açık hane yok! Sıra rakipte...`;
+      dice = [];
+      turn = 'ai';
+      render();
+      setTimeout(runAiTurn, 650);
+      return;
+    }
+    status = `Zar: 🎲 ${d1} - ${d2}${d1 === d2 ? ' (ÇİFT!)' : ''} — Parlayan beyaz puluna tıkla!`;
+    render();
+  };
+
+  const renderPoint = (idx) => {
+    const val = board[idx];
+    const movable = turn === 'p' && dice.length > 0 && getPlayerValidDieFor(idx) !== -1;
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = `tv-point ${idx % 2 === 0 ? 'dark' : 'light'} ${movable ? 'movable' : ''}`;
+    el.disabled = !movable;
+    const count = Math.abs(val);
+    const isPlayer = val > 0;
+    const dots = Math.min(5, count);
+    let checkersHtml = '';
+    for (let k = 0; k < dots; k++) {
+      checkersHtml += `<span class="tv-checker ${isPlayer ? 'white' : 'black'}">${k === dots - 1 && count > 5 ? count : ''}</span>`;
+    }
+    el.innerHTML = `<span class="tv-num">${idx + 1}</span><div class="tv-stack">${checkersHtml}</div>`;
+    if (movable) el.addEventListener('click', () => applyPlayerMove(idx));
+    return el;
+  };
+
+  const render = () => {
+    stage.innerHTML = `
+      <div class="mg-header">
+        <span>🎯 <strong>Tavla</strong> • Toplanan: Sen <strong>${pOff}/15</strong> • Rakip <strong>${aiOff}/15</strong></span>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button id="btnTvRoll" class="action-btn green" style="width:auto;padding:5px 12px;font-size:12px;" ${
+            turn !== 'p' || dice.length > 0 || gameOver ? 'disabled' : ''
+          }>🎲 Zar At</button>
+          <button id="btnTvNew" class="action-btn" style="width:auto;padding:5px 10px;font-size:12px;">Yeni El</button>
+        </div>
+      </div>
+      <div class="mg-status">${status} ${dice.length > 0 ? `| Kalan Zar: <strong>[${dice.join(', ')}]</strong>` : ''}</div>
+      ${
+        pBar > 0
+          ? `<div style="text-align:center;margin-bottom:8px;">
+               <button id="btnTvBar" class="action-btn" style="width:auto;padding:6px 14px;" ${
+                 getPlayerValidDieFor(-1) === -1 ? 'disabled' : ''
+               }>💥 Kırık Pulunu Oyuna Sok (${pBar})</button>
+             </div>`
+          : ''
+      }
+      <div class="tv-board">
+        <div id="tvTop" class="tv-row"></div>
+        <div class="tv-divider">KIRAATHANE TAVLA TAHTASI (Sen: Beyaz ⚪ → 24 | Rakip: Siyah ⚫ → 1)</div>
+        <div id="tvBot" class="tv-row"></div>
+      </div>
+    `;
+    stage.querySelector('#btnTvRoll').addEventListener('click', rollPlayerDice);
+    stage.querySelector('#btnTvNew').addEventListener('click', init);
+    stage.querySelector('#btnTvBar')?.addEventListener('click', () => applyPlayerMove(-1));
+
+    const topRow = stage.querySelector('#tvTop');
+    for (let i = 12; i <= 23; i++) topRow.appendChild(renderPoint(i));
+    const botRow = stage.querySelector('#tvBot');
+    for (let i = 11; i >= 0; i--) botRow.appendChild(renderPoint(i));
   };
 
   init();
