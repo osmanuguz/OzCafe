@@ -1,0 +1,745 @@
+import { sfx } from './audio.js';
+import {
+  CAFE_RANKS,
+  CUSTOMER_TYPES,
+  EXPANSIONS,
+  QUEST_TEMPLATES,
+  RECIPES,
+  SHOP_ITEMS,
+  STAFF_CATALOG,
+  getRecipeById,
+  getShopItemById,
+  xpForLevel,
+} from './data.js';
+
+const SAVE_KEY = 'ozcafe_save_v1';
+
+export class OzCafeGame {
+  constructor(renderer, onUIUpdate, onToast, onOpenRecipeModal) {
+    this.renderer = renderer;
+    this.onUIUpdate = onUIUpdate;
+    this.onToast = onToast;
+    this.onOpenRecipeModal = onOpenRecipeModal;
+
+    this.time = 0;
+    this.speed = 1;
+    this.partyTimer = 0;
+    this.spawnCooldown = 1.2;
+    this.autoSaveTimer = 0;
+
+    this.placingItemId = null;
+    this.hoverTile = null;
+
+    this.customers = [];
+    this.staffAgents = [];
+    this.particles = [];
+    this.floatingTexts = [];
+    this._nextCustId = 1;
+
+    this.state = this._createDefaultState();
+    this.load();
+    this._syncStaffAgents();
+    if (!this.state.cateringOrder) {
+      this._generateCateringOrder();
+    }
+  }
+
+  _createDefaultState() {
+    return {
+      coins: 350,
+      gems: 12,
+      level: 1,
+      xp: 0,
+      hype: 20,
+      gridSize: 8,
+      stats: { cooked: 0, served: 0, cleaned: 0, placed: 0, parties: 0, cateringDone: 0 },
+      claimedQuests: [],
+      staff: { waiter: 0, barista: 0, chef: 0 },
+      cateringOrder: null,
+      lastSavedAt: Date.now(),
+      objects: [
+        { id: 'o1', itemId: 'stove', type: 'stove', gx: 1, gy: 0, cooking: null },
+        { id: 'o2', itemId: 'espresso', type: 'espresso', gx: 3, gy: 0, cooking: null },
+        { id: 'o3', itemId: 'counter', type: 'counter', gx: 1, gy: 2, dishId: 'kruvasan', portions: 4 },
+        { id: 'o4', itemId: 'counter', type: 'counter', gx: 3, gy: 2, dishId: 'turk_kahvesi', portions: 4 },
+        { id: 'o5', itemId: 'table_wood', type: 'table', gx: 1, gy: 5, occupiedBy: null, dirty: false },
+        { id: 'o6', itemId: 'table_wood', type: 'table', gx: 3, gy: 5, occupiedBy: null, dirty: false },
+        { id: 'o7', itemId: 'table_wood', type: 'table', gx: 5, gy: 4, occupiedBy: null, dirty: false },
+        { id: 'o8', itemId: 'decor_plant', type: 'decor', gx: 6, gy: 1 },
+      ],
+    };
+  }
+
+  get popularity() {
+    let total = 5;
+    for (const o of this.state.objects) {
+      const item = getShopItemById(o.itemId);
+      if (item) total += item.pop;
+    }
+    return total;
+  }
+
+  get rankName() {
+    const idx = Math.min(CAFE_RANKS.length - 1, Math.floor((this.state.level - 1) / 2));
+    return CAFE_RANKS[idx];
+  }
+
+  get cookSpeedMultiplier() {
+    return 1 + (this.state.staff.chef || 0) * 0.14;
+  }
+
+  save(manual = false) {
+    this.state.lastSavedAt = Date.now();
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
+      if (manual) this.onToast('💾 Kafen başarıyla kaydedildi!');
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  load() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.objects)) return;
+      this.state = { ...this._createDefaultState(), ...parsed };
+      // Clear transient occupancy so reloaded tables are usable
+      for (const o of this.state.objects) {
+        if (o.type === 'table') o.occupiedBy = null;
+      }
+      // Offline earnings calculation (up to 4 hours)
+      const elapsedSec = Math.min(14400, Math.floor((Date.now() - (parsed.lastSavedAt || Date.now())) / 1000));
+      if (elapsedSec > 90) {
+        const earned = Math.round((elapsedSec / 60) * (4 + this.popularity * 0.35));
+        if (earned > 10) {
+          this.state.coins += earned;
+          setTimeout(() => this.onToast(`☀️ Hoş geldin! Çevrimdışı kazanç: +${earned} 🪙`), 600);
+        }
+      }
+    } catch {
+      // fallback to default
+    }
+  }
+
+  resetSave() {
+    localStorage.removeItem(SAVE_KEY);
+    this.customers = [];
+    this.particles = [];
+    this.floatingTexts = [];
+    this.partyTimer = 0;
+    this.state = this._createDefaultState();
+    this._generateCateringOrder();
+    this._syncStaffAgents();
+    this.onUIUpdate();
+    this.onToast('Kafe sıfırlandı, yeni başlangıç hazır!');
+  }
+
+  _syncStaffAgents() {
+    const roles = [
+      { role: 'waiter', icon: '🧑‍💼', gx: 4, gy: 4 },
+      { role: 'barista', icon: '👩‍🍳', gx: 3, gy: 1 },
+      { role: 'chef', icon: '👨‍🍳', gx: 1, gy: 1 },
+    ];
+    this.staffAgents = [];
+    for (const r of roles) {
+      if ((this.state.staff[r.role] || 0) > 0) {
+        this.staffAgents.push({
+          role: r.role,
+          icon: r.icon,
+          gx: r.gx,
+          gy: r.gy,
+          tx: r.gx,
+          ty: r.gy,
+          anim: 0,
+          cooldown: 1.0,
+        });
+      }
+    }
+  }
+
+  addXp(amount, sx, sy) {
+    this.state.xp += amount;
+    if (sx !== undefined) this.spawnFloat(`+${amount} XP`, sx, sy - 16, '#7dd3fc');
+    while (this.state.xp >= xpForLevel(this.state.level)) {
+      this.state.xp -= xpForLevel(this.state.level);
+      this.state.level += 1;
+      this.state.gems += 3;
+      this.state.coins += 120 * this.state.level;
+      sfx.levelUp();
+      this.onToast(`🎉 SEVİYE ${this.state.level}! +${120 * this.state.level} 🪙 ve +3 💎 kazandın!`);
+    }
+  }
+
+  spawnFloat(text, x, y, color = '#fde047') {
+    this.floatingTexts.push({ text, x, y, color, life: 1.0 });
+  }
+
+  spawnSteam(x, y) {
+    this.particles.push({
+      x: x + (Math.random() - 0.5) * 14,
+      y,
+      vx: (Math.random() - 0.5) * 8,
+      vy: -20 - Math.random() * 14,
+      size: 3 + Math.random() * 3,
+      color: 'rgba(255, 250, 243, 0.75)',
+      life: 0.9,
+    });
+  }
+
+  spawnConfetti() {
+    const colors = ['#ec4899', '#f59e0b', '#22c55e', '#38bdf8', '#fde047'];
+    for (let i = 0; i < 6; i++) {
+      this.particles.push({
+        x: Math.random() * this.renderer.w,
+        y: -8,
+        vx: (Math.random() - 0.5) * 50,
+        vy: 55 + Math.random() * 75,
+        size: 3 + Math.random() * 3,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        life: 1.4,
+      });
+    }
+  }
+
+  canPlaceAt(gx, gy) {
+    const N = this.state.gridSize;
+    if (gx < 0 || gy < 0 || gx >= N || gy >= N) return false;
+    if (gx === N - 1 && gy === N - 1) return false; // Entrance tile
+    return !this.state.objects.some((o) => o.gx === gx && o.gy === gy);
+  }
+
+  startPlacement(itemId) {
+    const item = getShopItemById(itemId);
+    if (!item) return;
+    if (this.state.coins < item.price) {
+      this.onToast(`Yeterli altın yok! (${item.price} 🪙 gerekli)`);
+      return;
+    }
+    this.placingItemId = itemId;
+    this.onUIUpdate();
+  }
+
+  cancelPlacement() {
+    this.placingItemId = null;
+    this.onUIUpdate();
+  }
+
+  handleCanvasClick(sx, sy) {
+    const { gx, gy } = this.renderer.screenToGrid(sx, sy);
+    const N = this.state.gridSize;
+    if (gx < 0 || gy < 0 || gx >= N || gy >= N) return;
+
+    // Placement mode
+    if (this.placingItemId) {
+      if (!this.canPlaceAt(gx, gy)) {
+        this.onToast('Bu kare dolu veya giriş kapısı! Boş bir kare seç.');
+        return;
+      }
+      const item = getShopItemById(this.placingItemId);
+      if (this.state.coins < item.price) {
+        this.cancelPlacement();
+        return;
+      }
+      this.state.coins -= item.price;
+      const newObj = {
+        id: 'o_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+        itemId: item.id,
+        type: item.type,
+        gx,
+        gy,
+      };
+      if (item.type === 'stove' || item.type === 'espresso') newObj.cooking = null;
+      if (item.type === 'counter') {
+        newObj.dishId = null;
+        newObj.portions = 0;
+      }
+      if (item.type === 'table') {
+        newObj.occupiedBy = null;
+        newObj.dirty = false;
+      }
+      this.state.objects.push(newObj);
+      this.state.stats.placed += 1;
+      const p = this.renderer.gridToScreen(gx, gy);
+      this.spawnFloat(`+${item.pop} ⭐`, p.x, p.y - 10, '#fdba74');
+      this.addXp(15, p.x, p.y - 24);
+      sfx.pop();
+      this.placingItemId = null;
+      this.save();
+      this.onUIUpdate();
+      this.onToast(`${item.icon} ${item.name} kafeye yerleştirildi!`);
+      return;
+    }
+
+    // Interact with clicked object
+    const obj = this.state.objects.find((o) => o.gx === gx && o.gy === gy);
+    if (!obj) return;
+
+    if (obj.type === 'stove' || obj.type === 'espresso') {
+      if (!obj.cooking) {
+        this.onOpenRecipeModal(obj);
+      } else if (obj.cooking.elapsed >= obj.cooking.duration) {
+        this.serveReadyStation(obj);
+      } else {
+        const left = Math.ceil(obj.cooking.duration - obj.cooking.elapsed);
+        this.onToast(`Pişiyor... (${left} sn kaldı)`);
+      }
+    } else if (obj.type === 'table' && obj.dirty) {
+      this.cleanTable(obj);
+    } else if (obj.type === 'counter') {
+      if (obj.dishId && obj.portions > 0) {
+        const rec = getRecipeById(obj.dishId);
+        this.onToast(`${rec?.icon || '🍽️'} ${rec?.name || 'Yemek'} — ${obj.portions} porsiyon hazır!`);
+      } else {
+        this.onToast('Boş servis tezgâhı. Ocak veya espresso makinesinden yemek pişir!');
+      }
+    }
+  }
+
+  startCooking(stationObj, recipeId) {
+    const rec = getRecipeById(recipeId);
+    if (!rec) return false;
+    if (this.state.coins < rec.cost) {
+      this.onToast(`Malzeme için ${rec.cost} 🪙 gerekli!`);
+      return false;
+    }
+    this.state.coins -= rec.cost;
+    stationObj.cooking = {
+      recipeId: rec.id,
+      elapsed: 0,
+      duration: Math.max(1.8, rec.cookSec / this.cookSpeedMultiplier),
+      notified: false,
+    };
+    sfx.cookStart();
+    this.onUIUpdate();
+    return true;
+  }
+
+  serveReadyStation(stationObj, silent = false) {
+    if (!stationObj.cooking || stationObj.cooking.elapsed < stationObj.cooking.duration) return false;
+    const rec = getRecipeById(stationObj.cooking.recipeId);
+    if (!rec) return false;
+
+    // Find counter with same dish or empty counter
+    let counter =
+      this.state.objects.find((o) => o.type === 'counter' && o.dishId === rec.id && o.portions < 20) ||
+      this.state.objects.find((o) => o.type === 'counter' && (!o.dishId || o.portions === 0));
+
+    if (!counter) {
+      if (!silent) this.onToast('Boş servis tezgâhı yok! Mağazadan yeni Servis Tezgâhı al.');
+      return false;
+    }
+
+    counter.dishId = rec.id;
+    counter.portions = (counter.portions || 0) + rec.portions;
+    stationObj.cooking = null;
+    this.state.stats.cooked += 1;
+
+    const p = this.renderer.gridToScreen(counter.gx, counter.gy);
+    this.spawnFloat(`+${rec.portions} ${rec.icon}`, p.x, p.y - 16, '#86efac');
+    this.addXp(rec.xp, p.x, p.y - 26);
+    if (!silent) sfx.readyDing();
+    this.onUIUpdate();
+    return true;
+  }
+
+  cleanTable(tableObj, byStaff = false) {
+    if (!tableObj.dirty) return;
+    tableObj.dirty = false;
+    this.state.stats.cleaned += 1;
+    const bonus = 6 + (this.state.staff.waiter || 0) * 3;
+    this.state.coins += bonus;
+    const p = this.renderer.gridToScreen(tableObj.gx, tableObj.gy);
+    this.spawnFloat(`🧹 +${bonus} 🪙`, p.x, p.y - 12, '#fde047');
+    if (!byStaff) sfx.clean();
+    this.onUIUpdate();
+  }
+
+  triggerParty() {
+    if (this.state.hype < 100 || this.partyTimer > 0) return;
+    this.state.hype = 0;
+    this.partyTimer = 22;
+    this.state.stats.parties += 1;
+    sfx.party();
+    this.onToast('🎉 KAFE PARTİSİ BAŞLADI! 22 sn boyunca 2x Bahşiş ve Müşteri Akını!');
+    this.onUIUpdate();
+  }
+
+  hireOrUpgradeStaff(staffId) {
+    const def = STAFF_CATALOG.find((s) => s.id === staffId);
+    if (!def) return;
+    const curLv = this.state.staff[staffId] || 0;
+    if (curLv >= def.maxLv) return;
+    const price = Math.round(def.basePrice * Math.pow(1.65, curLv));
+    if (this.state.coins < price) {
+      this.onToast(`Yeterli altın yok! (${price} 🪙 gerekli)`);
+      return;
+    }
+    this.state.coins -= price;
+    this.state.staff[staffId] = curLv + 1;
+    this._syncStaffAgents();
+    sfx.levelUp();
+    this.save();
+    this.onUIUpdate();
+    this.onToast(`${def.icon} ${def.name} Seviye ${curLv + 1} oldu!`);
+  }
+
+  expandCafe(targetSize) {
+    const exp = EXPANSIONS.find((e) => e.size === targetSize);
+    if (!exp || this.state.gridSize >= exp.size) return;
+    if (this.state.level < exp.minLv) {
+      this.onToast(`Bu genişletme için Seviye ${exp.minLv} gerekli!`);
+      return;
+    }
+    if (this.state.coins < exp.cost) {
+      this.onToast(`Yeterli altın yok! (${exp.cost} 🪙 gerekli)`);
+      return;
+    }
+    this.state.coins -= exp.cost;
+    this.state.gridSize = exp.size;
+    sfx.levelUp();
+    this.save();
+    this.onUIUpdate();
+    this.onToast(`📐 Kafen ${exp.label} boyutuna genişletildi!`);
+  }
+
+  claimQuest(questId) {
+    const q = QUEST_TEMPLATES.find((t) => t.id === questId);
+    if (!q || this.state.claimedQuests.includes(questId)) return;
+    if ((this.state.stats[q.metric] || 0) < q.target) return;
+    this.state.claimedQuests.push(questId);
+    this.state.coins += q.rewardCoins;
+    this.state.gems += q.rewardGems;
+    sfx.levelUp();
+    this.save();
+    this.onUIUpdate();
+    this.onToast(`🏆 Görev tamamlandı! +${q.rewardCoins} 🪙 ve +${q.rewardGems} 💎`);
+  }
+
+  _generateCateringOrder() {
+    const unlocked = RECIPES.filter((r) => r.unlockLv <= this.state.level);
+    const pick1 = unlocked[Math.floor(Math.random() * unlocked.length)];
+    const pick2 = unlocked.length > 1
+      ? unlocked.filter((r) => r.id !== pick1.id)[Math.floor(Math.random() * (unlocked.length - 1))]
+      : pick1;
+    const qty1 = 3 + Math.min(4, this.state.level);
+    const qty2 = 2 + Math.min(3, this.state.level);
+    const items = pick1.id === pick2.id
+      ? [{ recipeId: pick1.id, qty: qty1 + 2 }]
+      : [
+          { recipeId: pick1.id, qty: qty1 },
+          { recipeId: pick2.id, qty: qty2 },
+        ];
+    const baseVal = items.reduce((s, it) => s + (getRecipeById(it.recipeId)?.price || 30) * it.qty, 0);
+    this.state.cateringOrder = {
+      client: ['Üniversite Etkinliği', 'Ofis Kahvaltısı', 'Doğum Günü Partisi', 'Kitap Kulübü'][
+        Math.floor(Math.random() * 4)
+      ],
+      items,
+      rewardCoins: Math.round(baseVal * 1.65),
+      rewardGems: 2 + Math.floor(this.state.level / 2),
+      rewardXp: 75 + this.state.level * 25,
+    };
+  }
+
+  getCounterStock(recipeId) {
+    return this.state.objects
+      .filter((o) => o.type === 'counter' && o.dishId === recipeId)
+      .reduce((sum, o) => sum + (o.portions || 0), 0);
+  }
+
+  canDeliverCatering() {
+    const ord = this.state.cateringOrder;
+    if (!ord) return false;
+    return ord.items.every((it) => this.getCounterStock(it.recipeId) >= it.qty);
+  }
+
+  deliverCatering() {
+    if (!this.canDeliverCatering()) {
+      this.onToast('Tezgâhlarda yeterli porsiyon yok! Önce tarifleri pişir.');
+      return;
+    }
+    const ord = this.state.cateringOrder;
+    for (const it of ord.items) {
+      let rem = it.qty;
+      for (const c of this.state.objects) {
+        if (c.type === 'counter' && c.dishId === it.recipeId && c.portions > 0 && rem > 0) {
+          const take = Math.min(c.portions, rem);
+          c.portions -= take;
+          rem -= take;
+          if (c.portions === 0) c.dishId = null;
+        }
+      }
+    }
+    this.state.coins += ord.rewardCoins;
+    this.state.gems += ord.rewardGems;
+    this.state.stats.cateringDone += 1;
+    this.addXp(ord.rewardXp);
+    sfx.party();
+    this.onToast(`🚚 Katering teslim edildi! +${ord.rewardCoins} 🪙 ve +${ord.rewardGems} 💎`);
+    this._generateCateringOrder();
+    this.save();
+    this.onUIUpdate();
+  }
+
+  update(rawDt) {
+    const dt = Math.min(0.08, rawDt) * this.speed;
+    this.time += dt;
+
+    // Party mode timer & confetti
+    if (this.partyTimer > 0) {
+      this.partyTimer = Math.max(0, this.partyTimer - dt);
+      if (Math.random() < dt * 8) this.spawnConfetti();
+    }
+
+    // Update cooking stations
+    for (const obj of this.state.objects) {
+      if ((obj.type === 'stove' || obj.type === 'espresso') && obj.cooking) {
+        if (obj.cooking.elapsed < obj.cooking.duration) {
+          obj.cooking.elapsed += dt;
+          if (Math.random() < dt * 4) {
+            const p = this.renderer.gridToScreen(obj.gx, obj.gy);
+            this.spawnSteam(p.x, p.y - 12);
+          }
+          if (obj.cooking.elapsed >= obj.cooking.duration && !obj.cooking.notified) {
+            obj.cooking.notified = true;
+            sfx.readyDing();
+          }
+        }
+      }
+    }
+
+    // Spawn customers
+    const maxCust = Math.min(12, 3 + Math.floor(this.popularity / 12) + (this.partyTimer > 0 ? 4 : 0));
+    this.spawnCooldown -= dt;
+    if (this.spawnCooldown <= 0 && this.customers.length < maxCust) {
+      this._trySpawnCustomer();
+      this.spawnCooldown = this.partyTimer > 0 ? 1.1 : Math.max(1.6, 4.2 - this.popularity * 0.03);
+    }
+
+    // Update customers
+    this._updateCustomers(dt);
+
+    // Update staff automation
+    this._updateStaff(dt);
+
+    // Update particles & floating text
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const pt = this.particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt * 0.9;
+      if (pt.life <= 0) this.particles.splice(i, 1);
+    }
+    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = this.floatingTexts[i];
+      ft.y -= 28 * dt;
+      ft.life -= dt * 0.85;
+      if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+    }
+
+    // Auto-save every 15s
+    this.autoSaveTimer += rawDt;
+    if (this.autoSaveTimer >= 15) {
+      this.autoSaveTimer = 0;
+      this.save(false);
+    }
+  }
+
+  _trySpawnCustomer() {
+    const stockedCounters = this.state.objects.filter(
+      (o) => o.type === 'counter' && o.dishId && o.portions > 0
+    );
+    const freeTables = this.state.objects.filter(
+      (o) => o.type === 'table' && !o.occupiedBy && !o.dirty
+    );
+    if (!stockedCounters.length || !freeTables.length) return;
+
+    const counter = stockedCounters[Math.floor(Math.random() * stockedCounters.length)];
+    const table = freeTables[Math.floor(Math.random() * freeTables.length)];
+    const rec = getRecipeById(counter.dishId);
+    if (!rec) return;
+
+    // Roll customer archetype (higher popularity => more VIPs!)
+    const roll = Math.random();
+    let archetype = CUSTOMER_TYPES[0];
+    const vipChance = Math.min(0.32, 0.08 + this.popularity * 0.0025);
+    if (roll < vipChance * 0.45) archetype = CUSTOMER_TYPES[3]; // Gourmet
+    else if (roll < vipChance) archetype = CUSTOMER_TYPES[4]; // Influencer
+    else if (roll < 0.55) archetype = CUSTOMER_TYPES[2]; // Business
+    else if (roll < 0.8) archetype = CUSTOMER_TYPES[1]; // Student
+
+    const N = this.state.gridSize;
+    const cid = 'c_' + this._nextCustId++;
+    table.occupiedBy = cid;
+
+    this.customers.push({
+      id: cid,
+      archetype,
+      color: archetype.color,
+      hat: archetype.hat,
+      gx: N - 1,
+      gy: N - 1,
+      state: 'to_counter',
+      counterId: counter.id,
+      tableId: table.id,
+      recipeId: rec.id,
+      wantedIcon: rec.icon,
+      eatElapsed: 0,
+      eatDuration: 3.6 + Math.random() * 1.8,
+      anim: 0,
+    });
+  }
+
+  _moveToward(agent, tx, ty, speed, dt) {
+    const dx = tx - agent.gx;
+    const dy = ty - agent.gy;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 0.08) {
+      agent.gx = tx;
+      agent.gy = ty;
+      return true;
+    }
+    const step = Math.min(dist, speed * dt);
+    agent.gx += (dx / dist) * step;
+    agent.gy += (dy / dist) * step;
+    agent.anim += dt;
+    return false;
+  }
+
+  _updateCustomers(dt) {
+    const N = this.state.gridSize;
+    for (let i = this.customers.length - 1; i >= 0; i--) {
+      const c = this.customers[i];
+      const table = this.state.objects.find((o) => o.id === c.tableId);
+      const counter = this.state.objects.find((o) => o.id === c.counterId);
+
+      if (c.state === 'to_counter') {
+        if (!counter || !counter.dishId || counter.portions <= 0 || !table) {
+          if (table) table.occupiedBy = null;
+          c.state = 'leaving';
+          c.wantedIcon = '😕';
+          continue;
+        }
+        const arrived = this._moveToward(c, counter.gx, counter.gy + 0.65, 2.3, dt);
+        if (arrived) {
+          counter.portions -= 1;
+          if (counter.portions <= 0) counter.dishId = null;
+          c.state = 'to_table';
+        }
+      } else if (c.state === 'to_table') {
+        if (!table) {
+          c.state = 'leaving';
+          continue;
+        }
+        const arrived = this._moveToward(c, table.gx, table.gy + 0.35, 2.3, dt);
+        if (arrived) {
+          c.state = 'eating';
+          c.wantedIcon = null;
+        }
+      } else if (c.state === 'eating') {
+        c.eatElapsed += dt;
+        if (c.eatElapsed >= c.eatDuration) {
+          const rec = getRecipeById(c.recipeId);
+          const tblDef = table ? getShopItemById(table.itemId) : null;
+          const partyMult = this.partyTimer > 0 ? 2.0 : 1.0;
+          const waiterBonus = 1 + (this.state.staff.waiter || 0) * 0.08;
+          const luxBonus = 1 + (tblDef?.tipBonus || 0);
+          const payout = Math.round(
+            (rec?.price || 25) * c.archetype.tipMult * partyMult * waiterBonus * luxBonus
+          );
+          const xpGain = Math.round(8 * c.archetype.xpMult);
+
+          this.state.coins += payout;
+          this.state.stats.served += 1;
+          if (this.partyTimer <= 0) {
+            this.state.hype = Math.min(100, this.state.hype + c.archetype.hype);
+          }
+
+          const p = this.renderer.gridToScreen(c.gx, c.gy);
+          this.spawnFloat(`+${payout} 🪙`, p.x, p.y - 24, '#fde047');
+          this.addXp(xpGain, p.x, p.y - 38);
+          sfx.coin();
+
+          if (c.archetype.id === 'influencer' && this.partyTimer <= 0) {
+            this.onToast('📸 Fenomen kafeni paylaştı! +35% Parti Hype!');
+          }
+
+          if (table) {
+            table.occupiedBy = null;
+            table.dirty = true;
+          }
+          c.state = 'leaving';
+          c.wantedIcon = '😋';
+          this.onUIUpdate();
+        }
+      } else if (c.state === 'leaving') {
+        const arrived = this._moveToward(c, N - 1, N - 1, 2.5, dt);
+        if (arrived) {
+          this.customers.splice(i, 1);
+        }
+      }
+    }
+  }
+
+  _updateStaff(dt) {
+    for (const s of this.staffAgents) {
+      s.cooldown -= dt;
+      this._moveToward(s, s.tx, s.ty, 2.6, dt);
+      if (s.cooldown > 0) continue;
+
+      const lv = this.state.staff[s.role] || 1;
+      s.cooldown = Math.max(0.9, 3.0 - lv * 0.4);
+
+      if (s.role === 'waiter') {
+        const dirtyTbl = this.state.objects.find((o) => o.type === 'table' && o.dirty);
+        if (dirtyTbl) {
+          s.tx = dirtyTbl.gx;
+          s.ty = dirtyTbl.gy + 0.5;
+          this.cleanTable(dirtyTbl, true);
+        }
+      } else if (s.role === 'barista') {
+        const readyEsp = this.state.objects.find(
+          (o) => o.type === 'espresso' && o.cooking && o.cooking.elapsed >= o.cooking.duration
+        );
+        if (readyEsp) {
+          s.tx = readyEsp.gx;
+          s.ty = readyEsp.gy + 0.6;
+          this.serveReadyStation(readyEsp, true);
+          continue;
+        }
+        const idleEsp = this.state.objects.find((o) => o.type === 'espresso' && !o.cooking);
+        if (idleEsp) {
+          const unlocked = RECIPES.filter((r) => r.station === 'espresso' && r.unlockLv <= this.state.level);
+          const pick = unlocked[unlocked.length - 1];
+          if (pick && this.state.coins >= pick.cost) {
+            s.tx = idleEsp.gx;
+            s.ty = idleEsp.gy + 0.6;
+            this.startCooking(idleEsp, pick.id);
+          }
+        }
+      } else if (s.role === 'chef') {
+        const readyStove = this.state.objects.find(
+          (o) => o.type === 'stove' && o.cooking && o.cooking.elapsed >= o.cooking.duration
+        );
+        if (readyStove) {
+          s.tx = readyStove.gx;
+          s.ty = readyStove.gy + 0.6;
+          this.serveReadyStation(readyStove, true);
+          continue;
+        }
+        const idleStove = this.state.objects.find((o) => o.type === 'stove' && !o.cooking);
+        if (idleStove) {
+          const unlocked = RECIPES.filter((r) => r.station === 'stove' && r.unlockLv <= this.state.level);
+          const pick = unlocked[unlocked.length - 1];
+          if (pick && this.state.coins >= pick.cost) {
+            s.tx = idleStove.gx;
+            s.ty = idleStove.gy + 0.6;
+            this.startCooking(idleStove, pick.id);
+          }
+        }
+      }
+    }
+  }
+}
