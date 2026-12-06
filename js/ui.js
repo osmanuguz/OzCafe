@@ -2,11 +2,14 @@ import { sfx } from './audio.js';
 import { renderMiniGameHub } from './minigames.js';
 import { SONGS, jukebox } from './music.js';
 import {
+  ACHIEVEMENTS,
+  CAFE_THEMES,
   EXPANSIONS,
   QUEST_TEMPLATES,
   RECIPES,
   SHOP_ITEMS,
   STAFF_CATALOG,
+  WHEEL_REWARDS,
   getRecipeById,
   getShopItemById,
   xpForLevel,
@@ -25,12 +28,17 @@ export class CafeUI {
       hypeFill: document.getElementById('hudHypeFill'),
       hypeText: document.getElementById('hudHypeText'),
       btnParty: document.getElementById('btnParty'),
+      btnWeather: document.getElementById('btnWeather'),
       partyBanner: document.getElementById('partyBanner'),
       partyTimer: document.getElementById('partyTimer'),
+      derbyBanner: document.getElementById('derbyBanner'),
+      derbyTimer: document.getElementById('derbyTimer'),
       placementBanner: document.getElementById('placementBanner'),
       placementText: document.getElementById('placementText'),
       cateringBadge: document.getElementById('cateringBadge'),
       questBadge: document.getElementById('questBadge'),
+      wheelBadge: document.getElementById('wheelBadge'),
+      extrasBadge: document.getElementById('extrasBadge'),
       toast: document.getElementById('toast'),
       modalBackdrop: document.getElementById('modalBackdrop'),
       modalTitle: document.getElementById('modalTitle'),
@@ -72,6 +80,26 @@ export class CafeUI {
     this.el.partyBanner.classList.toggle('hidden', game.partyTimer <= 0);
     if (game.partyTimer > 0) {
       this.el.partyTimer.textContent = String(Math.ceil(game.partyTimer));
+    }
+
+    if (this.el.derbyBanner) {
+      this.el.derbyBanner.classList.toggle('hidden', game.matchDayTimer <= 0);
+      if (game.matchDayTimer > 0) {
+        this.el.derbyTimer.textContent = String(Math.ceil(game.matchDayTimer));
+      }
+    }
+    if (this.el.btnWeather) {
+      this.el.btnWeather.textContent = game.weather === 'sunny' ? '☀️' : game.weather === 'rain' ? '🌧️' : '🌆';
+    }
+    if (this.el.wheelBadge) {
+      this.el.wheelBadge.classList.toggle('hidden', !game.canSpinWheel());
+    }
+    if (this.el.extrasBadge) {
+      const readyVer = (s.veresiyeList || []).filter((v) => Date.now() >= v.readyAt).length;
+      const readyAch = ACHIEVEMENTS.filter(
+        (a) => !(s.claimedAchievements || []).includes(a.id) && (s.stats[a.metric] || 0) >= a.target
+      ).length;
+      this.el.extrasBadge.classList.toggle('hidden', readyVer + readyAch === 0);
     }
 
     if (game.placingItemId) {
@@ -122,7 +150,168 @@ export class CafeUI {
     else if (type === 'quests') this._renderQuests(game);
     else if (type === 'minigames') this._renderMiniGames(game, stationObj || 'okey');
     else if (type === 'music') this._renderMusic(game);
+    else if (type === 'wheel') this._renderWheel(game);
+    else if (type === 'extras') this._renderExtras(game, typeof stationObj === 'string' ? stationObj : 'veresiye');
     else if (type === 'expand') this._renderExpand(game);
+  }
+
+  _renderWheel(game) {
+    this.el.modalTitle.textContent = '🎡 Günlük Kıraathane Çarkıfeleği';
+    const grid = document.createElement('div');
+    grid.className = 'wheel-grid';
+    const slices = WHEEL_REWARDS.map((r) => {
+      const d = document.createElement('div');
+      d.className = 'wheel-slice';
+      d.style.background = r.color;
+      d.textContent = r.label;
+      grid.appendChild(d);
+      return d;
+    });
+    this.el.modalBody.appendChild(grid);
+
+    const canSpin = game.canSpinWheel();
+    const btn = document.createElement('button');
+    btn.className = 'action-btn green';
+    btn.disabled = !canSpin;
+    btn.textContent = canSpin
+      ? '🎡 ÇARKI ÜCRETSİZ ÇEVİR!'
+      : `⏳ Sonraki Çevirme: ${game.getWheelCooldownSec()} sn`;
+    btn.addEventListener('click', () => {
+      if (!game.canSpinWheel()) return;
+      btn.disabled = true;
+      let step = 0;
+      const timer = setInterval(() => {
+        slices.forEach((el) => el.classList.remove('lit'));
+        slices[step % slices.length].classList.add('lit');
+        sfx.pop();
+        step++;
+        if (step >= 12) {
+          clearInterval(timer);
+          const reward = game.spinWheel();
+          if (reward) {
+            const winIdx = WHEEL_REWARDS.findIndex((x) => x.id === reward.id);
+            slices.forEach((el) => el.classList.remove('lit'));
+            if (winIdx >= 0) slices[winIdx].classList.add('lit');
+          }
+          btn.textContent = `⏳ Sonraki Çevirme: ${game.getWheelCooldownSec()} sn`;
+        }
+      }, 90);
+    });
+    this.el.modalBody.appendChild(btn);
+  }
+
+  _renderExtras(game, activeTab = 'veresiye') {
+    this.el.modalTitle.textContent = '📓 Veresiye Defteri • Temalar • Başarımlar';
+    const tabs = document.createElement('div');
+    tabs.className = 'mg-tabs';
+    [
+      { id: 'veresiye', label: '📓 Veresiye' },
+      { id: 'themes', label: '🎨 Temalar' },
+      { id: 'achievements', label: '🏅 Başarımlar' },
+    ].forEach((t) => {
+      const b = document.createElement('button');
+      b.className = `mg-tab ${activeTab === t.id ? 'active' : ''}`;
+      b.textContent = t.label;
+      b.addEventListener('click', () => {
+        sfx.pop();
+        this.openModal('extras', game, t.id);
+      });
+      tabs.appendChild(b);
+    });
+    this.el.modalBody.appendChild(tabs);
+
+    const grid = document.createElement('div');
+    grid.className = 'item-grid';
+
+    if (activeTab === 'veresiye') {
+      const list = game.state.veresiyeList || [];
+      if (list.length === 0) {
+        this.el.modalBody.insertAdjacentHTML(
+          'beforeend',
+          '<p style="color:#d6c0aa;font-size:13px;">Şu an açık veresiye yok. Müdavimler oturdukça yeni kayıtlar eklenecek!</p>'
+        );
+        return;
+      }
+      for (const v of list) {
+        const ready = Date.now() >= v.readyAt;
+        const payout = Math.round(v.amount * 1.4);
+        const card = document.createElement('div');
+        card.className = 'shop-card';
+        card.innerHTML = `
+          <div class="shop-name">📓 ${v.name}</div>
+          <div class="shop-meta">Hesap: ${v.amount} 🪙 → Bahşişli Ödeme: <strong>+${payout} 🪙</strong></div>
+        `;
+        const btn = document.createElement('button');
+        btn.className = ready ? 'action-btn green' : 'action-btn';
+        btn.disabled = !ready;
+        btn.textContent = ready
+          ? `💰 Tahsil Et (+${payout} 🪙)`
+          : `⏳ ${Math.ceil((v.readyAt - Date.now()) / 1000)} sn sonra ödeyecek`;
+        btn.addEventListener('click', () => {
+          game.collectVeresiye(v.id);
+          this.openModal('extras', game, 'veresiye');
+        });
+        card.appendChild(btn);
+        grid.appendChild(card);
+      }
+    } else if (activeTab === 'themes') {
+      const unlocked = game.state.unlockedThemes || ['kiraathane'];
+      for (const th of CAFE_THEMES) {
+        const owned = unlocked.includes(th.id);
+        const active = game.state.themeId === th.id;
+        const card = document.createElement('div');
+        card.className = 'shop-card';
+        card.innerHTML = `
+          <div class="shop-top">
+            <div class="shop-ico">${th.icon}</div>
+            <div>
+              <div class="shop-name">${th.name}</div>
+              <div class="shop-meta">${th.signTitle}</div>
+            </div>
+          </div>
+        `;
+        const btn = document.createElement('button');
+        btn.className = active ? 'action-btn green' : 'action-btn';
+        btn.disabled = active || (!owned && game.state.coins < th.price);
+        btn.textContent = active ? '✅ Aktif Tema' : owned ? '🎨 Temayı Uygula' : `Satın Al (${th.price} 🪙)`;
+        btn.addEventListener('click', () => {
+          game.buyOrSelectTheme(th.id);
+          this.openModal('extras', game, 'themes');
+        });
+        card.appendChild(btn);
+        grid.appendChild(card);
+      }
+    } else {
+      const claimed = game.state.claimedAchievements || [];
+      for (const a of ACHIEVEMENTS) {
+        const val = game.state.stats[a.metric] || 0;
+        const done = val >= a.target;
+        const isClaimed = claimed.includes(a.id);
+        const card = document.createElement('div');
+        card.className = 'shop-card';
+        card.innerHTML = `
+          <div class="shop-top">
+            <div class="shop-ico">${a.icon}</div>
+            <div>
+              <div class="shop-name">${a.title}</div>
+              <div class="shop-meta">${a.desc} (${Math.min(val, a.target)}/${a.target})</div>
+            </div>
+          </div>
+          <div class="shop-meta">Ödül: <strong>+${a.rewardCoins} 🪙</strong> • <strong>+${a.rewardGems} 💎</strong></div>
+        `;
+        const btn = document.createElement('button');
+        btn.className = done && !isClaimed ? 'action-btn green' : 'action-btn';
+        btn.disabled = !done || isClaimed;
+        btn.textContent = isClaimed ? '🏅 Kazanıldı' : done ? '🎁 Rozeti Al' : 'Devam Ediyor...';
+        btn.addEventListener('click', () => {
+          game.claimAchievement(a.id);
+          this.openModal('extras', game, 'achievements');
+        });
+        card.appendChild(btn);
+        grid.appendChild(card);
+      }
+    }
+    this.el.modalBody.appendChild(grid);
   }
 
   _renderMiniGames(game, initialTab) {

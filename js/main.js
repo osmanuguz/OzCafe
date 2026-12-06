@@ -58,6 +58,8 @@ document.querySelectorAll('.dock-btn').forEach((btn) => {
 
 // HUD controls
 document.getElementById('btnParty').addEventListener('click', () => game.triggerParty());
+document.getElementById('btnDerby')?.addEventListener('click', () => game.triggerMatchDay());
+document.getElementById('btnWeather')?.addEventListener('click', () => game.cycleWeather(true));
 document.getElementById('btnCancelPlace').addEventListener('click', () => game.cancelPlacement());
 
 const btnSpeed = document.getElementById('btnSpeed');

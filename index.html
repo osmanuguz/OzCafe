@@ -37,6 +37,8 @@
 
       <div class="hud-right">
         <button id="btnParty" class="hud-btn party-btn hidden" title="Kafe Partisini Başlat!">🎉 PARTİ!</button>
+        <button id="btnDerby" class="hud-btn" title="Derbi Günü Başlat (TV Gerekli)">📺 Derbi</button>
+        <button id="btnWeather" class="hud-btn" title="Hava Durumunu Değiştir">🌆</button>
         <button id="btnSpeed" class="hud-btn" title="Oyun Hızı">1x</button>
         <button id="btnSound" class="hud-btn" title="Ses Aç/Kapat">🔊</button>
         <button id="btnSaveInfo" class="hud-btn" title="Kaydet">💾</button>
@@ -59,6 +61,9 @@
       <!-- KATERİNG / VIP BİLDİRİM ROZETİ -->
       <div id="partyBanner" class="party-banner hidden">
         🎉 KAFE PARTİSİ AKTİF! 2x Bahşiş &amp; Hızlı Müşteri Akını (<span id="partyTimer">20</span>s)
+      </div>
+      <div id="derbyBanner" class="derby-banner hidden">
+        ⚽ DERBİ GÜNÜ CANLI! 2x Bahşiş &amp; Taraftar Akını (<span id="derbyTimer">25</span>s)
       </div>
 
       <!-- MÜŞTERİ ŞARKI TALEBİ KARTI -->
@@ -104,6 +109,16 @@
       <button class="dock-btn" data-modal="music">
         <span class="dock-ico">🎵</span>
         <span>Müzik</span>
+      </button>
+      <button class="dock-btn" data-modal="wheel">
+        <span class="dock-ico">🎡</span>
+        <span>Çark</span>
+        <span id="wheelBadge" class="dock-badge hidden">1</span>
+      </button>
+      <button class="dock-btn" data-modal="extras">
+        <span class="dock-ico">📓</span>
+        <span>Defter</span>
+        <span id="extrasBadge" class="dock-badge hidden">!</span>
       </button>
       <button class="dock-btn" data-modal="expand">
         <span class="dock-ico">📐</span>
