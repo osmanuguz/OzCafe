@@ -38,9 +38,11 @@ export const STAFF_CATALOG = [
 ];
 
 export const EXPANSIONS = [
-  { size: 8, label: '8 × 8 Butik Kafe', cost: 0, minLv: 1 },
-  { size: 10, label: '10 × 10 Cadde Kafesi', cost: 650, minLv: 3 },
-  { size: 12, label: '12 × 12 Kafe İmparatorluğu', cost: 1600, minLv: 5 },
+  { size: 8, label: '8 × 8 Butik Kıraathane', cost: 0, minLv: 1, bonus: 'Başlangıç alanı' },
+  { size: 10, label: '10 × 10 Mahalle Kıraathanesi', cost: 450, minLv: 1, bonus: '+1 Ücretsiz 4\'lü Okey Masası!' },
+  { size: 12, label: '12 × 12 Cadde Konağı', cost: 950, minLv: 2, bonus: '+1 Ücretsiz 4\'lü Okey Masası!' },
+  { size: 14, label: '14 × 14 Büyük Kıraathane', cost: 1800, minLv: 3, bonus: '+1 Ücretsiz Mermer VIP Masa!' },
+  { size: 16, label: '16 × 16 Kafe İmparatorluğu', cost: 3200, minLv: 5, bonus: '+2 Ücretsiz Oyun & VIP Masası!' },
 ];
 
 export const CAFE_RANKS = [

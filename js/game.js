@@ -673,11 +673,28 @@ export class OzCafeGame {
       return;
     }
     this.state.coins -= exp.cost;
+    const oldSize = this.state.gridSize;
     this.state.gridSize = exp.size;
+    // Award a free bonus table in the newly opened wing!
+    const bonusGx = Math.min(exp.size - 2, oldSize);
+    const bonusGy = Math.min(exp.size - 3, oldSize - 2);
+    if (!this.state.objects.some((o) => o.gx === bonusGx && o.gy === bonusGy)) {
+      const isVip = exp.size >= 14;
+      this.state.objects.push({
+        id: 'o_exp_' + Date.now(),
+        itemId: isVip ? 'table_lux' : 'table_game',
+        type: isVip ? 'table' : 'game_table',
+        gx: bonusGx,
+        gy: bonusGy,
+        occupiedBy: null,
+        dirty: false,
+      });
+    }
     sfx.levelUp();
+    this.spawnConfetti();
     this.save();
     this.onUIUpdate();
-    this.onToast(`📐 Kafen ${exp.label} boyutuna genişletildi!`);
+    this.onToast(`📐 Mekân ${exp.label} boyutuna büyütüldü! ${exp.bonus || ''}`);
   }
 
   claimQuest(questId) {
