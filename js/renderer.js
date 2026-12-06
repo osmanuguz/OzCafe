@@ -670,36 +670,21 @@ export class CafeRenderer {
     ctx.lineTo(rightCorner.x, rightCorner.y - wallH);
     ctx.stroke();
 
-    // Warm Arched Kıraathane Windows on Left Wall
-    for (let i = 1; i <= Math.min(3, Math.floor(N / 2)); i++) {
-      const gy = i * 2 - 0.5;
-      if (gy >= N - 0.8) break;
-      const wp = this.gridToScreen(0, gy);
-      const wy = wp.y - wallH * 0.78;
-      // Window frame
-      ctx.fillStyle = '#3b2113';
-      ctx.beginPath();
-      ctx.roundRect(wp.x - 18, wy, 36, 40, [14, 14, 3, 3]);
-      ctx.fill();
-      // Warm evening glass glow
-      const wg = ctx.createLinearGradient(wp.x, wy, wp.x, wy + 36);
-      wg.addColorStop(0, '#475569');
-      wg.addColorStop(0.55, '#fbbf24');
-      wg.addColorStop(1, '#f59e0b');
-      ctx.fillStyle = wg;
-      ctx.beginPath();
-      ctx.roundRect(wp.x - 14, wy + 4, 28, 32, [11, 11, 2, 2]);
-      ctx.fill();
-      // Mullion crossbars
-      ctx.strokeStyle = '#3b2113';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(wp.x, wy + 4);
-      ctx.lineTo(wp.x, wy + 36);
-      ctx.moveTo(wp.x - 14, wy + 20);
-      ctx.lineTo(wp.x + 14, wy + 20);
-      ctx.stroke();
+    // True Isometric Kıraathane Windows on Left Wall (3 evenly spaced bays)
+    const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    const winBot = wainscotH + 6;
+    const winTop = wallH - 12;
+    const leftBays = [
+      [0.12, 0.32],
+      [0.41, 0.61],
+      [0.7, 0.9],
+    ];
+    for (const [t0, t1] of leftBays) {
+      this.drawIsoWallWindow(lerp(top, leftCorner, t0), lerp(top, leftCorner, t1), winBot, winTop, game);
     }
+
+    // Matching Isometric Window on Right Wall (far right bay, clear of Galata frame)
+    this.drawIsoWallWindow(lerp(top, rightCorner, 0.68), lerp(top, rightCorner, 0.89), winBot, winTop, game);
 
     // Vintage Framed Istanbul Wall Art on Right Wall
     const artPos = this.gridToScreen(Math.max(1.8, N * 0.28), 0);
@@ -755,6 +740,94 @@ export class CafeRenderer {
     ctx.textAlign = 'center';
     ctx.fillText(th.signTitle, signPos.x, sy + 19.5);
     ctx.restore();
+  }
+
+  drawIsoWallWindow(pA, pB, yBot, yTop, game) {
+    const ctx = this.ctx;
+    const lift = (pt, dy) => ({ x: pt.x, y: pt.y - dy });
+    const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+
+    const bl = lift(pA, yBot);
+    const br = lift(pB, yBot);
+    const tr = lift(pB, yTop);
+    const tl = lift(pA, yTop);
+
+    // Outer carved mahogany wood frame
+    this.drawQuad(bl, br, tr, tl, '#3b1e0f', '#241007', 2);
+
+    // Inner glass pane inset
+    const iA = lerp(pA, pB, 0.08);
+    const iB = lerp(pA, pB, 0.92);
+    const gbl = lift(iA, yBot + 4);
+    const gbr = lift(iB, yBot + 4);
+    const gtr = lift(iB, yTop - 4);
+    const gtl = lift(iA, yTop - 4);
+
+    // Weather-reactive glass gradient
+    const glassGrad = ctx.createLinearGradient(gtl.x, gtl.y, gbr.x, gbr.y);
+    if (game.weather === 'sunny') {
+      glassGrad.addColorStop(0, '#7dd3fc');
+      glassGrad.addColorStop(0.55, '#bae6fd');
+      glassGrad.addColorStop(1, '#e0f2fe');
+    } else if (game.weather === 'rain') {
+      glassGrad.addColorStop(0, '#334155');
+      glassGrad.addColorStop(0.55, '#475569');
+      glassGrad.addColorStop(1, '#64748b');
+    } else {
+      glassGrad.addColorStop(0, '#334155');
+      glassGrad.addColorStop(0.45, '#f59e0b');
+      glassGrad.addColorStop(1, '#fde047');
+    }
+    this.drawQuad(gbl, gbr, gtr, gtl, glassGrad);
+
+    // Subtle glass reflection sheen stripe
+    this.drawQuad(
+      lerp(gbl, gbr, 0.15),
+      lerp(gbl, gbr, 0.34),
+      lerp(gtl, gtr, 0.48),
+      lerp(gtl, gtr, 0.28),
+      'rgba(255, 255, 255, 0.22)'
+    );
+
+    // Cozy drawn-back kıraathane curtains at top corners
+    ctx.fillStyle = 'rgba(127, 29, 29, 0.78)';
+    ctx.beginPath();
+    ctx.moveTo(gtl.x, gtl.y);
+    ctx.lineTo(lerp(gtl, gtr, 0.28).x, lerp(gtl, gtr, 0.28).y);
+    ctx.lineTo(lerp(gtl, gbl, 0.55).x, lerp(gtl, gbl, 0.55).y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(gtr.x, gtr.y);
+    ctx.lineTo(lerp(gtr, gtl, 0.28).x, lerp(gtr, gtl, 0.28).y);
+    ctx.lineTo(lerp(gtr, gbr, 0.55).x, lerp(gtr, gbr, 0.55).y);
+    ctx.closePath();
+    ctx.fill();
+
+    // Isometric wooden mullion crossbars
+    const midBot = lerp(gbl, gbr, 0.5);
+    const midTop = lerp(gtl, gtr, 0.5);
+    const midL = lerp(gbl, gtl, 0.5);
+    const midR = lerp(gbr, gtr, 0.5);
+    ctx.strokeStyle = '#3b1e0f';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(midBot.x, midBot.y);
+    ctx.lineTo(midTop.x, midTop.y);
+    ctx.moveTo(midL.x, midL.y);
+    ctx.lineTo(midR.x, midR.y);
+    ctx.stroke();
+
+    // Protruding wooden windowsill (pervaz)
+    this.drawQuad(
+      { x: bl.x, y: bl.y + 3 },
+      { x: br.x, y: br.y + 3 },
+      { x: br.x, y: br.y - 2 },
+      { x: bl.x, y: bl.y - 2 },
+      '#6b3f26',
+      '#241007',
+      1.2
+    );
   }
 
   drawFrontAwning(N, game) {
