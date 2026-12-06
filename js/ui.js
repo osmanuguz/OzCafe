@@ -39,6 +39,7 @@ export class CafeUI {
       questBadge: document.getElementById('questBadge'),
       wheelBadge: document.getElementById('wheelBadge'),
       extrasBadge: document.getElementById('extrasBadge'),
+      expandBadge: document.getElementById('expandBadge'),
       toast: document.getElementById('toast'),
       modalBackdrop: document.getElementById('modalBackdrop'),
       modalTitle: document.getElementById('modalTitle'),
@@ -100,6 +101,11 @@ export class CafeUI {
         (a) => !(s.claimedAchievements || []).includes(a.id) && (s.stats[a.metric] || 0) >= a.target
       ).length;
       this.el.extrasBadge.classList.toggle('hidden', readyVer + readyAch === 0);
+    }
+    if (this.el.expandBadge) {
+      const nextExp = EXPANSIONS.find((e) => e.size > s.gridSize);
+      const canExp = nextExp && s.level >= nextExp.minLv && s.coins >= nextExp.cost;
+      this.el.expandBadge.classList.toggle('hidden', !canExp);
     }
 
     if (game.placingItemId) {
@@ -580,7 +586,7 @@ export class CafeUI {
             <div class="shop-meta">Gerekli Seviye: ${exp.minLv}</div>
           </div>
         </div>
-        <div class="shop-meta">Daha fazla masa, ocak ve popülerlik dekoru için ekstra alan açar.</div>
+        <div class="shop-meta">${exp.bonus || 'Daha fazla masa, ocak ve popülerlik dekoru için ekstra alan açar.'}</div>
       `;
       const btn = document.createElement('button');
       btn.className = owned ? 'action-btn green' : 'action-btn';

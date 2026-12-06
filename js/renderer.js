@@ -1497,116 +1497,195 @@ export class CafeRenderer {
     const item = getShopItemById(obj.itemId);
 
     if (obj.type === 'stove') {
+      // High-detail Commercial Stainless Stove with 4 burners & copper pan
       this.drawIsoBox(p.x, cy, w, h, 24, '#e2e8f0', '#64748b', '#475569');
-      // 2 metallic burners
-      ctx.fillStyle = obj.cooking ? '#f97316' : '#1e293b';
-      ctx.beginPath();
-      ctx.ellipse(p.x - w * 0.14, cy + h * 0.44 - 24, w * 0.14, h * 0.14, 0, 0, Math.PI * 2);
-      ctx.ellipse(p.x + w * 0.14, cy + h * 0.56 - 24, w * 0.14, h * 0.14, 0, 0, Math.PI * 2);
-      ctx.fill();
-      this.drawStationOverlay(obj, p.x, cy - 26, game);
+      // Stainless specular highlight
+      this.drawDiamond(p.x, cy - 23.5, w * 0.88, h * 0.88, 'rgba(255,255,255,0.22)');
+      const burners = [
+        { dx: -w * 0.16, dy: -24 + h * 0.38 },
+        { dx: w * 0.16, dy: -24 + h * 0.38 },
+        { dx: -w * 0.12, dy: -24 + h * 0.62 },
+        { dx: w * 0.14, dy: -24 + h * 0.62 },
+      ];
+      for (const b of burners) {
+        ctx.fillStyle = obj.cooking ? '#f97316' : '#1e293b';
+        ctx.beginPath();
+        ctx.ellipse(p.x + b.dx, cy + b.dy, w * 0.1, h * 0.1, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (obj.cooking) {
+        // Copper frying pan on stove
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath();
+        ctx.ellipse(p.x - w * 0.12, cy - 24 + h * 0.52, w * 0.15, h * 0.14, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      this.drawStationOverlay(obj, p.x, cy - 28, game);
     } else if (obj.type === 'espresso') {
-      // Brass Turkish Çay Semaveri & Espresso Bar
+      // Gleaming Brass Turkish Çay Ocağı & Semaver
       this.drawIsoBox(p.x, cy, w * 0.92, h * 0.92, 26, '#d97706', '#78350f', '#92400e');
-      // Brass samovar cylinder
-      ctx.fillStyle = '#fbbf24';
+      // Polished copper-brass samovar boiler
+      const samGrad = ctx.createLinearGradient(p.x - 12, cy - 42, p.x + 12, cy - 14);
+      samGrad.addColorStop(0, '#fef08a');
+      samGrad.addColorStop(0.5, '#f59e0b');
+      samGrad.addColorStop(1, '#92400e');
+      ctx.fillStyle = samGrad;
       ctx.beginPath();
-      ctx.roundRect(p.x - 10, cy - 36, 20, 22, 6);
+      ctx.roundRect(p.x - 11, cy - 40, 22, 24, 6);
       ctx.fill();
       ctx.strokeStyle = '#78350f';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
-      // Small teapot on top
+      // Twin demlik teapots on top
       ctx.fillStyle = '#fef3c7';
       ctx.beginPath();
-      ctx.arc(p.x, cy - 38, 6, 0, Math.PI * 2);
+      ctx.arc(p.x - 4, cy - 42, 5.2, 0, Math.PI * 2);
+      ctx.arc(p.x + 5, cy - 41, 4.5, 0, Math.PI * 2);
       ctx.fill();
-      this.drawStationOverlay(obj, p.x, cy - 36, game);
+      // Brass faucet tap
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(p.x, cy - 23);
+      ctx.lineTo(p.x, cy - 18);
+      ctx.stroke();
+      this.drawStationOverlay(obj, p.x, cy - 40, game);
     } else if (obj.type === 'counter') {
+      // Polished Marble & Brass Glass Showcase Counter
       this.drawIsoBox(p.x, cy, w, h, 21, '#f8f1e5', '#9a5b32', '#7c4522');
+      // Transparent glass vitrin dome
+      this.drawIsoBox(
+        p.x,
+        cy - 21,
+        w * 0.88,
+        h * 0.88,
+        11,
+        'rgba(224, 242, 254, 0.25)',
+        'rgba(186, 230, 253, 0.18)',
+        'rgba(186, 230, 253, 0.22)',
+        'rgba(245, 185, 66, 0.55)'
+      );
       if (obj.dishId && obj.portions > 0) {
         const rec = getRecipeById(obj.dishId);
         ctx.font = `${Math.round(this.tileW * 0.34)}px Segoe UI`;
         ctx.textAlign = 'center';
-        ctx.fillText(rec ? rec.icon : '🍽️', p.x, cy - 5);
+        ctx.fillText(rec ? rec.icon : '🍽️', p.x, cy - 7);
         // Portion badge
         ctx.fillStyle = '#14532d';
         ctx.beginPath();
-        ctx.roundRect(p.x + 10, cy - 24, 24, 16, 6);
+        ctx.roundRect(p.x + 10, cy - 28, 24, 16, 6);
         ctx.fill();
         ctx.fillStyle = '#fff';
         ctx.font = '800 10px Segoe UI';
-        ctx.fillText(`x${obj.portions}`, p.x + 22, cy - 12);
+        ctx.fillText(`x${obj.portions}`, p.x + 22, cy - 16);
       }
     } else if (obj.type === 'game_table') {
-      // REALISTIC GREEN-FELT TURKISH KIRAATHANE GAME TABLE (Okey / Pişti / UNO)
-      // 2 side chairs behind table
-      this.drawMiniChair(p.x - w * 0.36, cy + 2);
-      this.drawMiniChair(p.x + w * 0.36, cy + 2);
+      // REALISTIC 4-PLAYER GREEN-FELT TURKISH OKEY TABLE!
+      // 2 back players seated behind the table (Ahmet Abi & Hasan Usta)
+      this.drawRealisticHuman(p.x - w * 0.28, cy + 8, {
+        coat: '#1e3a5f', skin: '#f1c29b', hair: '#1c1917', mustache: true, seated: true, scale: 0.72,
+      });
+      this.drawRealisticHuman(p.x + w * 0.28, cy + 8, {
+        coat: '#7c2d12', skin: '#e8b48a', hair: '#78716c', mustache: true, seated: true, scale: 0.72,
+      });
 
-      // Mahogany wood table rim
-      this.drawIsoBox(p.x, cy, w * 0.88, h * 0.88, 17, '#5c2d0c', '#3d1c07', '#4d2309');
+      // Mahogany wood table frame
+      this.drawIsoBox(p.x, cy, w * 0.92, h * 0.92, 17, '#5c2d0c', '#3d1c07', '#4d2309');
       // Rich Billiard Green Felt playing surface
-      this.drawDiamond(p.x, cy - 15, w * 0.72, h * 0.72, '#15803d', '#14532d', 1.2);
+      this.drawDiamond(p.x, cy - 15, w * 0.76, h * 0.76, '#15803d', '#14532d', 1.2);
 
-      // Miniature Wooden Okey Racks & Tea Glasses on the felt!
+      // 4 Miniature Wooden Okey Racks + Ivory Tiles + 4 Ince Belli Tea Glasses!
       ctx.fillStyle = '#d97706';
-      ctx.fillRect(p.x - 11, cy - 5, 22, 3);
-      ctx.fillRect(p.x - 11, cy + 4, 22, 3);
-      // Tiny ivory Okey tiles
+      ctx.fillRect(p.x - 11, cy - 6, 22, 2.5);
+      ctx.fillRect(p.x - 11, cy + 4, 22, 2.5);
       ctx.fillStyle = '#fefce8';
-      ctx.fillRect(p.x - 7, cy - 8, 4, 4);
-      ctx.fillRect(p.x - 1, cy - 8, 4, 4);
-      ctx.fillRect(p.x + 5, cy - 8, 4, 4);
-      // Tiny Turkish tea glass (ince belli)
+      ctx.fillRect(p.x - 8, cy - 8, 3.5, 3.5);
+      ctx.fillRect(p.x - 2, cy - 8, 3.5, 3.5);
+      ctx.fillRect(p.x + 4, cy - 8, 3.5, 3.5);
+      // 4 red Turkish tea glasses on corners
       ctx.fillStyle = '#dc2626';
-      ctx.beginPath();
-      ctx.arc(p.x + 13, cy + 1, 2.5, 0, Math.PI * 2);
-      ctx.fill();
+      for (const [tx, ty] of [[-14, -1], [14, -1], [-10, 6], [10, 6]]) {
+        ctx.beginPath();
+        ctx.arc(p.x + tx, cy + ty, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2 front players seated in front of the table (Kemal Bey & Müdavim)
+      this.drawRealisticHuman(p.x - w * 0.26, cy + h * 0.78, {
+        coat: '#14532d', skin: '#f3cfa8', hair: '#3b2416', seated: true, scale: 0.72,
+      });
+      this.drawRealisticHuman(p.x + w * 0.26, cy + h * 0.78, {
+        coat: '#4c1d95', skin: '#f1c29b', hair: '#1c1917', mustache: true, seated: true, scale: 0.72,
+      });
 
       if (obj.dirty) {
         ctx.font = '18px Segoe UI';
         ctx.textAlign = 'center';
-        ctx.fillText('🧹', p.x, cy - 12);
+        ctx.fillText('🧹', p.x, cy - 18);
       } else {
-        // Subtle "🎲 OYNA" pill on hover or idle
         const hovered = game.hoverTile && game.hoverTile.gx === obj.gx && game.hoverTile.gy === obj.gy;
-        if (hovered || !obj.occupiedBy) {
-          ctx.fillStyle = hovered ? '#16a34a' : 'rgba(20, 83, 45, 0.88)';
-          ctx.strokeStyle = '#fde047';
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.roundRect(p.x - 24, cy - 31, 48, 15, 7);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#fefce8';
-          ctx.font = '800 9px Segoe UI';
-          ctx.textAlign = 'center';
-          ctx.fillText('🎲 OYNA', p.x, cy - 20.5);
-        }
+        ctx.fillStyle = hovered ? '#16a34a' : 'rgba(20, 83, 45, 0.9)';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(p.x - 28, cy - 36, 56, 15, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fefce8';
+        ctx.font = '800 8.5px Segoe UI';
+        ctx.textAlign = 'center';
+        ctx.fillText('🎲 4\'LÜ OKEY', p.x, cy - 25.5);
       }
     } else if (obj.type === 'table') {
       const lux = obj.itemId === 'table_lux';
-      this.drawMiniChair(p.x - w * 0.34, cy + 3);
-      this.drawMiniChair(p.x + w * 0.34, cy + 3);
+      this.drawMiniChair(p.x - w * 0.36, cy + 3);
+      this.drawMiniChair(p.x + w * 0.36, cy + 3);
       this.drawIsoBox(
         p.x,
         cy,
-        w * 0.78,
-        h * 0.78,
+        w * 0.8,
+        h * 0.8,
         16,
         lux ? '#f8fafc' : '#b45309',
         lux ? '#94a3b8' : '#78350f',
         lux ? '#cbd5e1' : '#5c2d0c'
       );
+      // Tabletop highlight sheen + porcelain tea saucers
+      this.drawDiamond(p.x, cy - 15.5, w * 0.66, h * 0.66, 'rgba(255,255,255,0.12)');
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(p.x - 7, cy - 2, 4.5, 2.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(p.x + 7, cy + 2, 4.5, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(p.x - 7, cy - 3.5, 2, 0, Math.PI * 2);
+      ctx.arc(p.x + 7, cy + 0.5, 2, 0, Math.PI * 2);
+      ctx.fill();
       if (obj.dirty) {
         ctx.font = '18px Segoe UI';
         ctx.textAlign = 'center';
-        ctx.fillText('🧹', p.x, cy - 10);
+        ctx.fillText('🧹', p.x, cy - 12);
       } else if (obj.occupiedBy) {
         ctx.font = '15px Segoe UI';
         ctx.textAlign = 'center';
-        ctx.fillText('🫖', p.x, cy - 4);
+        ctx.fillText('🫖', p.x, cy - 6);
+      }
+    } else if (obj.itemId === 'decor_plant') {
+      // Rich Botanical Monstera in Terracotta Pot
+      this.drawIsoBox(p.x, cy, w * 0.52, h * 0.52, 14, '#c2410c', '#9a3412', '#7c2d12');
+      const leaves = [
+        { dx: -9, dy: -22, rx: 8, ry: 5, rot: -0.4, col: '#15803d' },
+        { dx: 9, dy: -22, rx: 8, ry: 5, rot: 0.4, col: '#166534' },
+        { dx: 0, dy: -28, rx: 9, ry: 6, rot: 0, col: '#22c55e' },
+        { dx: -5, dy: -16, rx: 7, ry: 4.5, rot: -0.2, col: '#16a34a' },
+        { dx: 6, dy: -16, rx: 7, ry: 4.5, rot: 0.25, col: '#15803d' },
+      ];
+      for (const lf of leaves) {
+        ctx.fillStyle = lf.col;
+        ctx.beginPath();
+        ctx.ellipse(p.x + lf.dx, cy + lf.dy, lf.rx, lf.ry, lf.rot, 0, Math.PI * 2);
+        ctx.fill();
       }
     } else if (obj.itemId === 'decor_tv') {
       // Dev Ekran Kıraathane TV (Live Derby Pitch during Match Day!)
