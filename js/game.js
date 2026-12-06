@@ -51,13 +51,17 @@ export class OzCafeGame {
     this.particles = [];
     this.floatingTexts = [];
     this.streetCars = [
-      { pos: 0.1, speed: 0.085, dir: 1, color: '#facc15', type: 'taxi' },
-      { pos: 0.62, speed: 0.068, dir: 1, color: '#ef4444', type: 'car' },
-      { pos: 0.85, speed: 0.075, dir: -1, color: '#38bdf8', type: 'van' },
+      { pos: 0.08, speed: 0.09, dir: 1, color: '#facc15', type: 'taxi' },
+      { pos: 0.52, speed: 0.072, dir: 1, color: '#f8fafc', type: 'dolmus' },
+      { pos: 0.78, speed: 0.082, dir: -1, color: '#facc15', type: 'taxi' },
+      { pos: 0.34, speed: 0.068, dir: -1, color: '#991b1b', type: 'sedan' },
     ];
     this.streetWalkers = [
-      { pos: 0.2, speed: 0.032, dir: 1, color: '#f472b6', phase: 0 },
-      { pos: 0.72, speed: 0.028, dir: -1, color: '#34d399', phase: 2 },
+      { pos: 0.14, speed: 0.034, dir: 1, coat: '#334155', pants: '#1e293b', hair: '#1c1917', skin: '#f1c29b', side: 'front', phase: 0 },
+      { pos: 0.48, speed: 0.029, dir: -1, coat: '#9f1239', pants: '#1f2937', hair: '#451a03', skin: '#e8b48a', side: 'front', phase: 1.8 },
+      { pos: 0.82, speed: 0.032, dir: 1, coat: '#1e3a5f', pants: '#0f172a', hair: '#78716c', skin: '#f3cfa8', side: 'front', phase: 3.1, mustache: true },
+      { pos: 0.28, speed: 0.027, dir: 1, coat: '#166534', pants: '#27272a', hair: '#291d18', skin: '#deb088', side: 'right', phase: 0.9 },
+      { pos: 0.72, speed: 0.031, dir: -1, coat: '#7c2d12', pants: '#1e293b', hair: '#1c1917', skin: '#f1c29b', side: 'right', phase: 2.5 },
     ];
     this._nextCustId = 1;
 
@@ -67,6 +71,9 @@ export class OzCafeGame {
     if (!this.state.cateringOrder) {
       this._generateCateringOrder();
     }
+    // Welcome initial guests so the kıraathane feels alive immediately
+    this._trySpawnCustomer();
+    this._trySpawnCustomer();
   }
 
   _createDefaultState() {
@@ -799,16 +806,16 @@ export class OzCafeGame {
       }
     }
 
-    // Spawn customers
+    // Spawn customers steadily
     const maxCust = Math.min(
       14,
-      3 + Math.floor(this.popularity / 12) + (this.partyTimer > 0 ? 4 : 0) + (this.matchDayTimer > 0 ? 4 : 0)
+      4 + Math.floor(this.popularity / 10) + (this.partyTimer > 0 ? 4 : 0) + (this.matchDayTimer > 0 ? 4 : 0)
     );
     this.spawnCooldown -= dt;
     if (this.spawnCooldown <= 0 && this.customers.length < maxCust) {
       this._trySpawnCustomer();
       this.spawnCooldown =
-        this.partyTimer > 0 || this.matchDayTimer > 0 ? 1.0 : Math.max(1.6, 4.2 - this.popularity * 0.03);
+        this.partyTimer > 0 || this.matchDayTimer > 0 ? 0.9 : Math.max(1.3, 2.8 - this.popularity * 0.02);
     }
 
     // Update customers
@@ -879,12 +886,12 @@ export class OzCafeGame {
     const freeTables = this.state.objects.filter(
       (o) => (o.type === 'table' || o.type === 'game_table') && !o.occupiedBy && !o.dirty
     );
-    if (!stockedCounters.length || !freeTables.length) return;
+    if (!freeTables.length) return;
 
-    const counter = stockedCounters[Math.floor(Math.random() * stockedCounters.length)];
     const table = freeTables[Math.floor(Math.random() * freeTables.length)];
-    const rec = getRecipeById(counter.dishId);
-    if (!rec) return;
+    const hasFood = stockedCounters.length > 0;
+    const counter = hasFood ? stockedCounters[Math.floor(Math.random() * stockedCounters.length)] : null;
+    const rec = counter ? getRecipeById(counter.dishId) : null;
 
     // Roll customer archetype (higher popularity => more VIPs!)
     const roll = Math.random();
@@ -895,6 +902,11 @@ export class OzCafeGame {
     else if (roll < 0.55) archetype = CUSTOMER_TYPES[2]; // Business
     else if (roll < 0.8) archetype = CUSTOMER_TYPES[1]; // Student
 
+    const skins = ['#f3cfb0', '#eab990', '#e0ac80', '#f6dac0'];
+    const hairs = ['#1c1917', '#3b2416', '#573720', '#78716c', '#292524'];
+    const coats = ['#334155', '#1e3a5f', '#7c2d12', '#14532d', '#4c1d95', '#831843', '#475569'];
+    const pants = ['#0f172a', '#1e293b', '#27272a', '#3f3f46'];
+
     const N = this.state.gridSize;
     const cid = 'c_' + this._nextCustId++;
     table.occupiedBy = cid;
@@ -902,17 +914,22 @@ export class OzCafeGame {
     this.customers.push({
       id: cid,
       archetype,
-      color: archetype.color,
+      color: coats[Math.floor(Math.random() * coats.length)],
+      pants: pants[Math.floor(Math.random() * pants.length)],
+      skin: skins[Math.floor(Math.random() * skins.length)],
+      hair: hairs[Math.floor(Math.random() * hairs.length)],
+      mustache: Math.random() < 0.32,
       hat: archetype.hat,
-      gx: N - 1,
-      gy: N - 1,
-      state: 'to_counter',
-      counterId: counter.id,
+      gx: N - 0.6,
+      gy: N + 0.55,
+      state: counter && rec ? 'to_counter' : 'to_table',
+      counterId: counter ? counter.id : null,
       tableId: table.id,
-      recipeId: rec.id,
-      wantedIcon: rec.icon,
+      recipeId: rec ? rec.id : 'cay',
+      wantedIcon: rec ? rec.icon : table.type === 'game_table' ? '🎲' : '🫖',
+      carrying: false,
       eatElapsed: 0,
-      eatDuration: 3.6 + Math.random() * 1.8,
+      eatDuration: 4.5 + Math.random() * 2.5,
       anim: 0,
     });
   }
@@ -951,6 +968,7 @@ export class OzCafeGame {
         if (arrived) {
           counter.portions -= 1;
           if (counter.portions <= 0) counter.dishId = null;
+          c.carrying = true;
           c.state = 'to_table';
         }
       } else if (c.state === 'to_table') {
@@ -1026,7 +1044,7 @@ export class OzCafeGame {
           this.onUIUpdate();
         }
       } else if (c.state === 'leaving') {
-        const arrived = this._moveToward(c, N - 1, N - 1, 2.5, dt);
+        const arrived = this._moveToward(c, N - 0.5, N + 0.65, 2.4, dt);
         if (arrived) {
           this.customers.splice(i, 1);
         }
