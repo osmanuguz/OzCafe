@@ -549,22 +549,23 @@ export class CafeRenderer {
     ctx.lineTo(top.x + 4, top.y - wallH * 0.72 + 2);
     ctx.stroke();
 
-    // Classic Carved Brass & Wood OzCafe Kıraathane Sign (clear of kitchen station labels)
-    const signPos = this.gridToScreen(Math.floor(N * 0.68), 0);
+    // Classic Carved Brass & Wood OzCafe Kıraathane Sign (mounted high above right wall)
+    const signPos = this.gridToScreen(N * 0.72, 0);
     ctx.save();
     ctx.fillStyle = '#23130b';
     ctx.strokeStyle = game.partyTimer > 0 ? '#ec4899' : '#f5b942';
     ctx.lineWidth = 2.5;
-    const sw = 128;
-    const sh = 32;
+    const sw = 152;
+    const sh = 30;
+    const sy = signPos.y - wallH - 18;
     ctx.beginPath();
-    ctx.roundRect(signPos.x - sw * 0.5, signPos.y - wallH * 0.94, sw, sh, 8);
+    ctx.roundRect(signPos.x - sw * 0.5, sy, sw, sh, 8);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#fde047';
     ctx.font = '900 12.5px Segoe UI';
     ctx.textAlign = 'center';
-    ctx.fillText('☕ OzCafe Kıraathane', signPos.x, signPos.y - wallH * 0.94 + 21);
+    ctx.fillText('☕ OzCafe Kıraathane', signPos.x, sy + 19.5);
     ctx.restore();
   }
 
@@ -880,14 +881,14 @@ export class CafeRenderer {
       // Vintage Glowing Wurlitzer Jukebox
       this.drawIsoBox(p.x, cy, w * 0.68, h * 0.68, 28, '#7c2d12', '#451a03', '#5c2d0c');
       // Glowing neon arch
-      ctx.strokeStyle = jukebox.isPlaying ? '#facc15' : '#94a3b8';
+      ctx.strokeStyle = jukebox.playing ? '#facc15' : '#94a3b8';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.arc(p.x, cy - 18, 10, Math.PI, 0);
       ctx.stroke();
       ctx.font = '14px Segoe UI';
       ctx.textAlign = 'center';
-      ctx.fillText('🎵', p.x, cy - 14 + (jukebox.isPlaying ? Math.sin(game.time * 5) * 2.5 : 0));
+      ctx.fillText('🎵', p.x, cy - 14 + (jukebox.playing ? Math.sin(game.time * 5) * 2.5 : 0));
     } else {
       // General Decor
       this.drawIsoBox(p.x, cy, w * 0.65, h * 0.65, 12, '#78350f', '#451a03', '#5c2d0c');

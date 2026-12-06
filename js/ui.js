@@ -135,12 +135,12 @@ export class CafeUI {
     const nowBar = document.createElement('div');
     nowBar.className = 'music-now';
     nowBar.innerHTML = `
-      <span>🎶 Şu an: <strong>${jukebox.isPlaying ? jukebox.currentSong.title : 'Durduruldu'}</strong> (${jukebox.currentSong.genre})</span>
-      <button id="btnStopMusic" class="action-btn" style="width:auto;padding:5px 10px;font-size:12px;">${jukebox.isPlaying ? '⏹ Durdur' : '▶ Başlat'}</button>
+      <span>🎶 Şu an: <strong>${jukebox.playing ? `${jukebox.currentSong.icon} ${jukebox.currentSong.title}` : 'Durduruldu'}</strong> • ${jukebox.currentSong.bpm} BPM</span>
+      <button id="btnStopMusic" class="action-btn" style="width:auto;padding:5px 10px;font-size:12px;">${jukebox.playing ? '⏹ Durdur' : '▶ Başlat'}</button>
     `;
     this.el.modalBody.appendChild(nowBar);
     nowBar.querySelector('#btnStopMusic').addEventListener('click', () => {
-      if (jukebox.isPlaying) jukebox.stop();
+      if (jukebox.playing) jukebox.stop();
       else jukebox.playSong(jukebox.currentSong.id);
       this.openModal('music', game);
     });
@@ -148,15 +148,15 @@ export class CafeUI {
     const grid = document.createElement('div');
     grid.className = 'item-grid';
     for (const song of SONGS) {
-      const playing = jukebox.isPlaying && jukebox.currentSong.id === song.id;
+      const playing = jukebox.playing && jukebox.currentSong.id === song.id;
       const card = document.createElement('div');
       card.className = 'shop-card';
       card.innerHTML = `
         <div class="shop-top">
-          <div class="shop-ico">${playing ? '🔊' : '🎵'}</div>
+          <div class="shop-ico">${playing ? '🔊' : song.icon}</div>
           <div>
             <div class="shop-name">${song.title}</div>
-            <div class="shop-meta">${song.genre} • ${song.bpm} BPM</div>
+            <div class="shop-meta">Canlı Kıraathane Melodisi • ${song.bpm} BPM</div>
           </div>
         </div>
       `;

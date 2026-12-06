@@ -121,7 +121,20 @@ export class OzCafeGame {
       this.state = { ...this._createDefaultState(), ...parsed };
       // Clear transient occupancy so reloaded tables are usable
       for (const o of this.state.objects) {
-        if (o.type === 'table') o.occupiedBy = null;
+        if (o.type === 'table' || o.type === 'game_table') o.occupiedBy = null;
+      }
+      // Migrate older saves so returning players also get the green-felt game table & jukebox
+      if (!this.state.objects.some((o) => o.type === 'game_table')) {
+        const firstTbl = this.state.objects.find((o) => o.type === 'table');
+        if (firstTbl) {
+          firstTbl.itemId = 'table_game';
+          firstTbl.type = 'game_table';
+        }
+      }
+      if (!this.state.objects.some((o) => o.itemId === 'decor_jukebox')) {
+        if (!this.state.objects.some((o) => o.gx === 5 && o.gy === 0)) {
+          this.state.objects.push({ id: 'o_jb', itemId: 'decor_jukebox', type: 'decor', gx: 5, gy: 0 });
+        }
       }
       // Offline earnings calculation (up to 4 hours)
       const elapsedSec = Math.min(14400, Math.floor((Date.now() - (parsed.lastSavedAt || Date.now())) / 1000));
