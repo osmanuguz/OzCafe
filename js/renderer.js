@@ -282,17 +282,60 @@ export class CafeRenderer {
       ctx.fill();
     }
 
-    // Endless neighborhood ground below the horizon (leaves upper sky, stars & moon cleanly visible!)
-    const INF = 28;
-    this.drawQuad(
-      this.gridToScreen(-INF, -4.5),
-      this.gridToScreen(N + INF, -4.5),
-      this.gridToScreen(N + INF, N + INF),
-      this.gridToScreen(-INF, N + INF),
-      isSunny ? '#497343' : '#325236'
-    );
+    // Full endless neighborhood ground (covers entire canvas seamlessly — no diagonal edge cutoff!)
+    const INF = 30;
+    ctx.fillStyle = isSunny ? '#497343' : '#2c4730';
+    ctx.fillRect(0, 0, this.w, this.h);
 
-    // Endless Stone Sidewalks strictly along both sides of the avenues (never covering the sky or houses!)
+    // Subtle upper evening/day sky glow strip at very top (behind far rooftops)
+    const topSky = ctx.createLinearGradient(0, 0, 0, Math.max(90, this.h * 0.22));
+    if (isSunny) {
+      topSky.addColorStop(0, 'rgba(56, 189, 248, 0.92)');
+      topSky.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    } else if (isRain) {
+      topSky.addColorStop(0, 'rgba(30, 41, 59, 0.95)');
+      topSky.addColorStop(1, 'rgba(30, 41, 59, 0)');
+    } else {
+      topSky.addColorStop(0, 'rgba(30, 41, 66, 0.95)');
+      topSky.addColorStop(1, 'rgba(30, 41, 66, 0)');
+    }
+    ctx.fillStyle = topSky;
+    ctx.fillRect(0, 0, this.w, Math.max(90, this.h * 0.22));
+
+    // BACK PARALLEL CITY STREETS (creates a true endless Istanbul neighborhood grid!)
+    this.drawQuad(
+      this.gridToScreen(-INF, -6.4),
+      this.gridToScreen(N + INF, -6.4),
+      this.gridToScreen(N + INF, -4.3),
+      this.gridToScreen(-INF, -4.3),
+      '#2c3037'
+    );
+    this.drawQuad(
+      this.gridToScreen(-6.4, -INF),
+      this.gridToScreen(-4.3, -INF),
+      this.gridToScreen(-4.3, N + INF),
+      this.gridToScreen(-6.4, N + INF),
+      '#30353d'
+    );
+    // Dashed lane markings on the back parallel avenues
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([12, 12]);
+    const backH1 = this.gridToScreen(-INF, -5.35);
+    const backH2 = this.gridToScreen(N + INF, -5.35);
+    ctx.beginPath();
+    ctx.moveTo(backH1.x, backH1.y);
+    ctx.lineTo(backH2.x, backH2.y);
+    ctx.stroke();
+    const backV1 = this.gridToScreen(-5.35, -INF);
+    const backV2 = this.gridToScreen(-5.35, N + INF);
+    ctx.beginPath();
+    ctx.moveTo(backV1.x, backV1.y);
+    ctx.lineTo(backV2.x, backV2.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Endless Stone Sidewalks strictly along both sides of the main avenues
     this.drawQuad(
       this.gridToScreen(-INF, N),
       this.gridToScreen(N + 1.4, N),
@@ -307,7 +350,7 @@ export class CafeRenderer {
       this.gridToScreen(N, N + 1.5),
       '#9b9488'
     );
-    // Far-side sidewalks across the intersection
+    // Far-side sidewalks across the main intersection
     this.drawQuad(
       this.gridToScreen(-INF, N + 3.9),
       this.gridToScreen(N + INF, N + 3.9),
@@ -326,7 +369,7 @@ export class CafeRenderer {
     // Sidewalk stone tile lines around the cafe
     ctx.strokeStyle = 'rgba(65, 58, 50, 0.25)';
     ctx.lineWidth = 1;
-    for (let i = -6; i <= N + 1; i++) {
+    for (let i = -8; i <= N + 1; i++) {
       const a = this.gridToScreen(i, N);
       const b = this.gridToScreen(i, N + 1.5);
       ctx.beginPath();
@@ -360,27 +403,39 @@ export class CafeRenderer {
       '#31363e'
     );
 
-    // Orderly 2.5D Isometric Turkish Neighborhood Houses standing cleanly ON the blocks!
+    // ENDLESS 2.5D ISTANBUL NEIGHBORHOOD BLOCKS (sorted back-to-front so roofs overlap cleanly!)
     const isNight = !isSunny;
-    this.drawIsoHouse(-3.8, -0.4, 2.2, 2.4, 3, {
-      left: '#c87d55', right: '#e09a72', roof: '#9a3412', awning: '#15803d',
-    }, 'FIRIN', isNight);
-    this.drawIsoHouse(-3.8, 2.6, 2.2, 2.4, 2, {
-      left: '#d4b88c', right: '#ead4b0', roof: '#b45309', awning: '#b91c1c',
-    }, 'BAKKAL', isNight);
-    this.drawIsoHouse(-3.8, 5.6, 2.2, 2.2, 2, {
-      left: '#7c9a8b', right: '#9bb8a9', roof: '#9a3412', awning: '#1d4ed8',
-    }, 'MANAV', isNight);
+    const backHouses = [
+      // Outer far-back row (beyond the back parallel streets!)
+      { gx: -9.4, gy: -3.6, w: 2.3, d: 2.3, f: 3, p: { left: '#a67c52', right: '#c49a6c', roof: '#7c2d12', awning: '#1e3a8a' }, lbl: '' },
+      { gx: -9.4, gy: -0.4, w: 2.3, d: 2.3, f: 2, p: { left: '#8da1b9', right: '#abc0d6', roof: '#9a3412', awning: '#0f766e' }, lbl: '' },
+      { gx: -9.4, gy: 2.8, w: 2.3, d: 2.3, f: 3, p: { left: '#c48f7b', right: '#dcab98', roof: '#7c2d12', awning: '#9f1239' }, lbl: 'ECZANE' },
+      { gx: -9.4, gy: 5.8, w: 2.3, d: 2.3, f: 2, p: { left: '#d4b88c', right: '#ead4b0', roof: '#b45309', awning: '#15803d' }, lbl: 'TERZİ' },
 
-    this.drawIsoHouse(-0.4, -3.7, 2.4, 2.2, 3, {
-      left: '#c48f7b', right: '#dcab98', roof: '#7c2d12', awning: '#9f1239',
-    }, 'PASTANE', isNight);
-    this.drawIsoHouse(2.6, -3.7, 2.4, 2.2, 2, {
-      left: '#ccb693', right: '#e5d2b3', roof: '#9a3412', awning: '#0f766e',
-    }, 'KİTAPÇI', isNight);
-    this.drawIsoHouse(5.6, -3.7, 2.2, 2.2, 3, {
-      left: '#8da1b9', right: '#abc0d6', roof: '#7c2d12', awning: '#b45309',
-    }, 'BERBER', isNight);
+      { gx: -3.6, gy: -9.4, w: 2.3, d: 2.3, f: 3, p: { left: '#7c9a8b', right: '#9bb8a9', roof: '#7c2d12', awning: '#b45309' }, lbl: '' },
+      { gx: -0.4, gy: -9.4, w: 2.3, d: 2.3, f: 2, p: { left: '#c87d55', right: '#e09a72', roof: '#9a3412', awning: '#1d4ed8' }, lbl: '' },
+      { gx: 2.8, gy: -9.4, w: 2.3, d: 2.3, f: 3, p: { left: '#ccb693', right: '#e5d2b3', roof: '#7c2d12', awning: '#9f1239' }, lbl: '' },
+      { gx: 5.8, gy: -9.4, w: 2.3, d: 2.3, f: 2, p: { left: '#8da1b9', right: '#abc0d6', roof: '#9a3412', awning: '#0f766e' }, lbl: '' },
+
+      // Far-right block across the cross avenue
+      { gx: N + 5.2, gy: -3.6, w: 2.3, d: 2.3, f: 3, p: { left: '#c48f7b', right: '#dcab98', roof: '#7c2d12', awning: '#b45309' }, lbl: 'LOKANTA' },
+      { gx: N + 5.2, gy: -0.4, w: 2.3, d: 2.3, f: 2, p: { left: '#7c9a8b', right: '#9bb8a9', roof: '#9a3412', awning: '#1d4ed8' }, lbl: 'KIRTASIYE' },
+      { gx: N + 5.2, gy: 2.8, w: 2.3, d: 2.3, f: 3, p: { left: '#d4b88c', right: '#ead4b0', roof: '#b45309', awning: '#9f1239' }, lbl: 'ÇİÇEKÇİ' },
+
+      // Inner neighborhood row right behind OzCafe
+      { gx: -3.8, gy: -3.7, w: 2.2, d: 2.2, f: 3, p: { left: '#b5835a', right: '#d1a178', roof: '#7c2d12', awning: '#1e40af' }, lbl: 'KUAFÖR' },
+      { gx: -3.8, gy: -0.4, w: 2.2, d: 2.4, f: 3, p: { left: '#c87d55', right: '#e09a72', roof: '#9a3412', awning: '#15803d' }, lbl: 'FIRIN' },
+      { gx: -3.8, gy: 2.6, w: 2.2, d: 2.4, f: 2, p: { left: '#d4b88c', right: '#ead4b0', roof: '#b45309', awning: '#b91c1c' }, lbl: 'BAKKAL' },
+      { gx: -3.8, gy: 5.6, w: 2.2, d: 2.2, f: 2, p: { left: '#7c9a8b', right: '#9bb8a9', roof: '#9a3412', awning: '#1d4ed8' }, lbl: 'MANAV' },
+
+      { gx: -0.4, gy: -3.7, w: 2.4, d: 2.2, f: 3, p: { left: '#c48f7b', right: '#dcab98', roof: '#7c2d12', awning: '#9f1239' }, lbl: 'PASTANE' },
+      { gx: 2.6, gy: -3.7, w: 2.4, d: 2.2, f: 2, p: { left: '#ccb693', right: '#e5d2b3', roof: '#9a3412', awning: '#0f766e' }, lbl: 'KİTAPÇI' },
+      { gx: 5.6, gy: -3.7, w: 2.2, d: 2.2, f: 3, p: { left: '#8da1b9', right: '#abc0d6', roof: '#7c2d12', awning: '#b45309' }, lbl: 'BERBER' },
+    ];
+    backHouses.sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
+    for (const h of backHouses) {
+      this.drawIsoHouse(h.gx, h.gy, h.w, h.d, h.f, h.p, h.lbl, isNight);
+    }
 
     // Endless Raised Curbstones
     this.drawQuad(
@@ -451,11 +506,8 @@ export class CafeRenderer {
       );
     }
 
-    // Extra Trees along the far sidewalks so the street feels lush & infinite
-    this.drawTree(this.gridToScreen(1.5, N + 4.7), 0.92);
-    this.drawTree(this.gridToScreen(-2.5, N + 4.7), 0.96);
+    // Extra Trees along the far sidewalks (drawn cleanly after cars in drawStreetActors!)
     this.drawTree(this.gridToScreen(N + 4.6, 1.5), 0.92);
-    this.drawTree(this.gridToScreen(N + 4.6, 5.5), 0.95);
 
     // Back-side Plane Trees (behind cafe walls)
     this.drawTree(this.gridToScreen(-1.3, 1.2), 1.05);
@@ -1158,6 +1210,22 @@ export class CafeRenderer {
       const p = this.gridToScreen(gx, laneGy);
       this.drawIsoCar(p.x, p.y, car, game);
     }
+
+    // Foreground Far-Sidewalk Trees & Opposite-Side Neighborhood Houses (drawn AFTER cars for true 2.5D depth!)
+    const isNight = game.weather !== 'sunny';
+    this.drawTree(this.gridToScreen(-2.2, N + 4.65), 0.92);
+    this.drawTree(this.gridToScreen(2.2, N + 4.65), 0.92);
+    this.drawTree(this.gridToScreen(N + 4.65, 5.8), 0.92);
+
+    this.drawIsoHouse(-3.8, N + 5.4, 2.4, 2.2, 2, {
+      left: '#c87d55', right: '#e09a72', roof: '#9a3412', awning: '#0f766e',
+    }, 'SİMİTÇİ', isNight);
+    this.drawIsoHouse(-0.2, N + 5.4, 2.4, 2.2, 2, {
+      left: '#8da1b9', right: '#abc0d6', roof: '#7c2d12', awning: '#9f1239',
+    }, 'BÖREKÇİ', isNight);
+    this.drawIsoHouse(N + 5.4, 5.8, 2.3, 2.3, 2, {
+      left: '#d4b88c', right: '#ead4b0', roof: '#b45309', awning: '#15803d',
+    }, 'TATLICI', isNight);
   }
 
   drawIsoCar(x, y, car, game) {
