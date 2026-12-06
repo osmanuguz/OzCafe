@@ -403,41 +403,7 @@ export class CafeRenderer {
       '#31363e'
     );
 
-    // ENDLESS 2.5D ISTANBUL NEIGHBORHOOD BLOCKS (sorted back-to-front so roofs overlap cleanly!)
-    const isNight = !isSunny;
-    const backHouses = [
-      // Outer far-back row (beyond the back parallel streets!)
-      { gx: -9.4, gy: -3.6, w: 2.3, d: 2.3, f: 3, p: { left: '#a67c52', right: '#c49a6c', roof: '#7c2d12', awning: '#1e3a8a' }, lbl: '' },
-      { gx: -9.4, gy: -0.4, w: 2.3, d: 2.3, f: 2, p: { left: '#8da1b9', right: '#abc0d6', roof: '#9a3412', awning: '#0f766e' }, lbl: '' },
-      { gx: -9.4, gy: 2.8, w: 2.3, d: 2.3, f: 3, p: { left: '#c48f7b', right: '#dcab98', roof: '#7c2d12', awning: '#9f1239' }, lbl: 'ECZANE' },
-      { gx: -9.4, gy: 5.8, w: 2.3, d: 2.3, f: 2, p: { left: '#d4b88c', right: '#ead4b0', roof: '#b45309', awning: '#15803d' }, lbl: 'TERZİ' },
-
-      { gx: -3.6, gy: -9.4, w: 2.3, d: 2.3, f: 3, p: { left: '#7c9a8b', right: '#9bb8a9', roof: '#7c2d12', awning: '#b45309' }, lbl: '' },
-      { gx: -0.4, gy: -9.4, w: 2.3, d: 2.3, f: 2, p: { left: '#c87d55', right: '#e09a72', roof: '#9a3412', awning: '#1d4ed8' }, lbl: '' },
-      { gx: 2.8, gy: -9.4, w: 2.3, d: 2.3, f: 3, p: { left: '#ccb693', right: '#e5d2b3', roof: '#7c2d12', awning: '#9f1239' }, lbl: '' },
-      { gx: 5.8, gy: -9.4, w: 2.3, d: 2.3, f: 2, p: { left: '#8da1b9', right: '#abc0d6', roof: '#9a3412', awning: '#0f766e' }, lbl: '' },
-
-      // Far-right block across the cross avenue
-      { gx: N + 5.2, gy: -3.6, w: 2.3, d: 2.3, f: 3, p: { left: '#c48f7b', right: '#dcab98', roof: '#7c2d12', awning: '#b45309' }, lbl: 'LOKANTA' },
-      { gx: N + 5.2, gy: -0.4, w: 2.3, d: 2.3, f: 2, p: { left: '#7c9a8b', right: '#9bb8a9', roof: '#9a3412', awning: '#1d4ed8' }, lbl: 'KIRTASIYE' },
-      { gx: N + 5.2, gy: 2.8, w: 2.3, d: 2.3, f: 3, p: { left: '#d4b88c', right: '#ead4b0', roof: '#b45309', awning: '#9f1239' }, lbl: 'ÇİÇEKÇİ' },
-
-      // Inner neighborhood row right behind OzCafe
-      { gx: -3.8, gy: -3.7, w: 2.2, d: 2.2, f: 3, p: { left: '#b5835a', right: '#d1a178', roof: '#7c2d12', awning: '#1e40af' }, lbl: 'KUAFÖR' },
-      { gx: -3.8, gy: -0.4, w: 2.2, d: 2.4, f: 3, p: { left: '#c87d55', right: '#e09a72', roof: '#9a3412', awning: '#15803d' }, lbl: 'FIRIN' },
-      { gx: -3.8, gy: 2.6, w: 2.2, d: 2.4, f: 2, p: { left: '#d4b88c', right: '#ead4b0', roof: '#b45309', awning: '#b91c1c' }, lbl: 'BAKKAL' },
-      { gx: -3.8, gy: 5.6, w: 2.2, d: 2.2, f: 2, p: { left: '#7c9a8b', right: '#9bb8a9', roof: '#9a3412', awning: '#1d4ed8' }, lbl: 'MANAV' },
-
-      { gx: -0.4, gy: -3.7, w: 2.4, d: 2.2, f: 3, p: { left: '#c48f7b', right: '#dcab98', roof: '#7c2d12', awning: '#9f1239' }, lbl: 'PASTANE' },
-      { gx: 2.6, gy: -3.7, w: 2.4, d: 2.2, f: 2, p: { left: '#ccb693', right: '#e5d2b3', roof: '#9a3412', awning: '#0f766e' }, lbl: 'KİTAPÇI' },
-      { gx: 5.6, gy: -3.7, w: 2.2, d: 2.2, f: 3, p: { left: '#8da1b9', right: '#abc0d6', roof: '#7c2d12', awning: '#b45309' }, lbl: 'BERBER' },
-    ];
-    backHouses.sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
-    for (const h of backHouses) {
-      this.drawIsoHouse(h.gx, h.gy, h.w, h.d, h.f, h.p, h.lbl, isNight);
-    }
-
-    // Endless Raised Curbstones
+    // Endless Raised Curbstones (drawn BEFORE houses so roofs are never crossed!)
     this.drawQuad(
       this.gridToScreen(-INF, N + 1.42),
       this.gridToScreen(N + 1.42, N + 1.42),
@@ -504,6 +470,40 @@ export class CafeRenderer {
         this.gridToScreen(gx0, N + 0.1),
         'rgba(241, 245, 249, 0.72)'
       );
+    }
+
+    // ENDLESS 2.5D ISTANBUL NEIGHBORHOOD BLOCKS (sorted back-to-front so roofs overlap cleanly!)
+    const isNight = !isSunny;
+    const backHouses = [
+      // Outer far-back row (beyond the back parallel streets!)
+      { gx: -9.4, gy: -3.6, w: 2.3, d: 2.3, f: 3, p: { left: '#a67c52', right: '#c49a6c', roof: '#7c2d12', awning: '#1e3a8a' }, lbl: '' },
+      { gx: -9.4, gy: -0.4, w: 2.3, d: 2.3, f: 2, p: { left: '#8da1b9', right: '#abc0d6', roof: '#9a3412', awning: '#0f766e' }, lbl: '' },
+      { gx: -9.4, gy: 2.8, w: 2.3, d: 2.3, f: 3, p: { left: '#c48f7b', right: '#dcab98', roof: '#7c2d12', awning: '#9f1239' }, lbl: 'ECZANE' },
+      { gx: -9.4, gy: 5.8, w: 2.3, d: 2.3, f: 2, p: { left: '#d4b88c', right: '#ead4b0', roof: '#b45309', awning: '#15803d' }, lbl: 'TERZİ' },
+
+      { gx: -3.6, gy: -9.4, w: 2.3, d: 2.3, f: 3, p: { left: '#7c9a8b', right: '#9bb8a9', roof: '#7c2d12', awning: '#b45309' }, lbl: '' },
+      { gx: -0.4, gy: -9.4, w: 2.3, d: 2.3, f: 2, p: { left: '#c87d55', right: '#e09a72', roof: '#9a3412', awning: '#1d4ed8' }, lbl: '' },
+      { gx: 2.8, gy: -9.4, w: 2.3, d: 2.3, f: 3, p: { left: '#ccb693', right: '#e5d2b3', roof: '#7c2d12', awning: '#9f1239' }, lbl: '' },
+      { gx: 5.8, gy: -9.4, w: 2.3, d: 2.3, f: 2, p: { left: '#8da1b9', right: '#abc0d6', roof: '#9a3412', awning: '#0f766e' }, lbl: '' },
+
+      // Far-right block across the cross avenue
+      { gx: N + 5.2, gy: -3.6, w: 2.3, d: 2.3, f: 3, p: { left: '#c48f7b', right: '#dcab98', roof: '#7c2d12', awning: '#b45309' }, lbl: 'LOKANTA' },
+      { gx: N + 5.2, gy: -0.4, w: 2.3, d: 2.3, f: 2, p: { left: '#7c9a8b', right: '#9bb8a9', roof: '#9a3412', awning: '#1d4ed8' }, lbl: 'KIRTASIYE' },
+      { gx: N + 5.2, gy: 2.8, w: 2.3, d: 2.3, f: 3, p: { left: '#d4b88c', right: '#ead4b0', roof: '#b45309', awning: '#9f1239' }, lbl: 'ÇİÇEKÇİ' },
+
+      // Inner neighborhood row right behind OzCafe
+      { gx: -3.8, gy: -3.7, w: 2.2, d: 2.2, f: 3, p: { left: '#b5835a', right: '#d1a178', roof: '#7c2d12', awning: '#1e40af' }, lbl: 'KUAFÖR' },
+      { gx: -3.8, gy: -0.4, w: 2.2, d: 2.4, f: 3, p: { left: '#c87d55', right: '#e09a72', roof: '#9a3412', awning: '#15803d' }, lbl: 'FIRIN' },
+      { gx: -3.8, gy: 2.6, w: 2.2, d: 2.4, f: 2, p: { left: '#d4b88c', right: '#ead4b0', roof: '#b45309', awning: '#b91c1c' }, lbl: 'BAKKAL' },
+      { gx: -3.8, gy: 5.6, w: 2.2, d: 2.2, f: 2, p: { left: '#7c9a8b', right: '#9bb8a9', roof: '#9a3412', awning: '#1d4ed8' }, lbl: 'MANAV' },
+
+      { gx: -0.4, gy: -3.7, w: 2.4, d: 2.2, f: 3, p: { left: '#c48f7b', right: '#dcab98', roof: '#7c2d12', awning: '#9f1239' }, lbl: 'PASTANE' },
+      { gx: 2.6, gy: -3.7, w: 2.4, d: 2.2, f: 2, p: { left: '#ccb693', right: '#e5d2b3', roof: '#9a3412', awning: '#0f766e' }, lbl: 'KİTAPÇI' },
+      { gx: 5.6, gy: -3.7, w: 2.2, d: 2.2, f: 3, p: { left: '#8da1b9', right: '#abc0d6', roof: '#7c2d12', awning: '#b45309' }, lbl: 'BERBER' },
+    ];
+    backHouses.sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
+    for (const h of backHouses) {
+      this.drawIsoHouse(h.gx, h.gy, h.w, h.d, h.f, h.p, h.lbl, isNight);
     }
 
     // Extra Trees along the far sidewalks (drawn cleanly after cars in drawStreetActors!)
