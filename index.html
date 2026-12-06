@@ -60,6 +60,17 @@
       <div id="partyBanner" class="party-banner hidden">
         🎉 KAFE PARTİSİ AKTİF! 2x Bahşiş &amp; Hızlı Müşteri Akını (<span id="partyTimer">20</span>s)
       </div>
+
+      <!-- MÜŞTERİ ŞARKI TALEBİ KARTI -->
+      <div id="songRequestBox" class="song-request-box hidden">
+        <div class="sr-head">🎵 Müşteri Şarkı Talebi!</div>
+        <div id="srText" class="sr-text">Ahmet Bey "Hicaz Kafe Akşamı" istiyor</div>
+        <div id="srReward" class="sr-reward">Ödül: +40 🪙 • +15% Hype</div>
+        <div class="sr-actions">
+          <button id="btnAcceptSong" class="sr-btn accept">✅ Kabul Et &amp; Çal</button>
+          <button id="btnRejectSong" class="sr-btn reject">✖</button>
+        </div>
+      </div>
     </main>
 
     <!-- ALT KONTROL ÇUBUĞU (CAFELAND TARZI) -->
@@ -85,6 +96,14 @@
         <span class="dock-ico">🏆</span>
         <span>Görevler</span>
         <span id="questBadge" class="dock-badge hidden">1</span>
+      </button>
+      <button class="dock-btn" data-modal="minigames">
+        <span class="dock-ico">🎲</span>
+        <span>Oyunlar</span>
+      </button>
+      <button class="dock-btn" data-modal="music">
+        <span class="dock-ico">🎵</span>
+        <span>Müzik</span>
       </button>
       <button class="dock-btn" data-modal="expand">
         <span class="dock-ico">📐</span>

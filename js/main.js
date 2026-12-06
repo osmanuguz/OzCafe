@@ -1,5 +1,6 @@
 import { sfx } from './audio.js';
 import { OzCafeGame } from './game.js';
+import { jukebox } from './music.js';
 import { CafeRenderer } from './renderer.js';
 import { CafeUI } from './ui.js';
 
@@ -11,7 +12,8 @@ const game = new OzCafeGame(
   renderer,
   () => ui.updateHud(game),
   (msg) => ui.showToast(msg),
-  (stationObj) => ui.openModal('recipes', game, stationObj)
+  (stationObj) => ui.openModal('recipes', game, stationObj),
+  (tab) => ui.openModal('minigames', game, tab || 'okey')
 );
 
 const onResize = () => renderer.resize();
@@ -30,7 +32,16 @@ canvas.addEventListener('pointermove', (ev) => {
   game.hoverTile = renderer.screenToGrid(x, y);
 });
 
+let musicStarted = false;
+const ensureAmbientMusic = () => {
+  if (!musicStarted && sfx.enabled) {
+    musicStarted = true;
+    jukebox.playSong('hicaz');
+  }
+};
+
 canvas.addEventListener('pointerdown', (ev) => {
+  ensureAmbientMusic();
   const { x, y } = getCanvasPos(ev);
   game.hoverTile = renderer.screenToGrid(x, y);
   game.handleCanvasClick(x, y);
@@ -59,7 +70,16 @@ btnSpeed.addEventListener('click', () => {
 const btnSound = document.getElementById('btnSound');
 btnSound.addEventListener('click', () => {
   sfx.enabled = !sfx.enabled;
+  jukebox.toggleMute(!sfx.enabled);
   btnSound.textContent = sfx.enabled ? '🔊' : '🔇';
+});
+
+document.getElementById('btnAcceptSong')?.addEventListener('click', () => {
+  musicStarted = true;
+  game.acceptSongRequest();
+});
+document.getElementById('btnRejectSong')?.addEventListener('click', () => {
+  game.rejectSongRequest();
 });
 
 document.getElementById('btnSaveInfo').addEventListener('click', () => {

@@ -1,4 +1,6 @@
 import { sfx } from './audio.js';
+import { renderMiniGameHub } from './minigames.js';
+import { SONGS, jukebox } from './music.js';
 import {
   EXPANSIONS,
   QUEST_TEMPLATES,
@@ -34,6 +36,9 @@ export class CafeUI {
       modalTitle: document.getElementById('modalTitle'),
       modalBody: document.getElementById('modalBody'),
       modalClose: document.getElementById('modalClose'),
+      songRequestBox: document.getElementById('songRequestBox'),
+      srText: document.getElementById('srText'),
+      srReward: document.getElementById('srReward'),
     };
     this._toastTimer = null;
     this.activeModal = null;
@@ -86,6 +91,16 @@ export class CafeUI {
 
     // Catering ready badge
     this.el.cateringBadge.classList.toggle('hidden', !game.canDeliverCatering());
+
+    // Customer Song Request floating card
+    if (game.pendingSongRequest && this.el.songRequestBox) {
+      const req = game.pendingSongRequest;
+      this.el.srText.textContent = `${req.customerName}: "${req.song.title}" çalabilir misin?`;
+      this.el.srReward.textContent = `Ödül: +${req.rewardCoins} 🪙 • +${req.rewardHype}% Hype`;
+      this.el.songRequestBox.classList.remove('hidden');
+    } else if (this.el.songRequestBox) {
+      this.el.songRequestBox.classList.add('hidden');
+    }
   }
 
   closeModal() {
@@ -105,7 +120,58 @@ export class CafeUI {
     else if (type === 'staff') this._renderStaff(game);
     else if (type === 'catering') this._renderCatering(game);
     else if (type === 'quests') this._renderQuests(game);
+    else if (type === 'minigames') this._renderMiniGames(game, stationObj || 'okey');
+    else if (type === 'music') this._renderMusic(game);
     else if (type === 'expand') this._renderExpand(game);
+  }
+
+  _renderMiniGames(game, initialTab) {
+    this.el.modalTitle.textContent = '🎲 OzCafe Kıraathane — Okey • Pişti • UNO';
+    renderMiniGameHub(this.el.modalBody, game, typeof initialTab === 'string' ? initialTab : 'okey');
+  }
+
+  _renderMusic(game) {
+    this.el.modalTitle.textContent = '🎵 Kıraathane Müzik Kutusu (Jukebox)';
+    const nowBar = document.createElement('div');
+    nowBar.className = 'music-now';
+    nowBar.innerHTML = `
+      <span>🎶 Şu an: <strong>${jukebox.isPlaying ? jukebox.currentSong.title : 'Durduruldu'}</strong> (${jukebox.currentSong.genre})</span>
+      <button id="btnStopMusic" class="action-btn" style="width:auto;padding:5px 10px;font-size:12px;">${jukebox.isPlaying ? '⏹ Durdur' : '▶ Başlat'}</button>
+    `;
+    this.el.modalBody.appendChild(nowBar);
+    nowBar.querySelector('#btnStopMusic').addEventListener('click', () => {
+      if (jukebox.isPlaying) jukebox.stop();
+      else jukebox.playSong(jukebox.currentSong.id);
+      this.openModal('music', game);
+    });
+
+    const grid = document.createElement('div');
+    grid.className = 'item-grid';
+    for (const song of SONGS) {
+      const playing = jukebox.isPlaying && jukebox.currentSong.id === song.id;
+      const card = document.createElement('div');
+      card.className = 'shop-card';
+      card.innerHTML = `
+        <div class="shop-top">
+          <div class="shop-ico">${playing ? '🔊' : '🎵'}</div>
+          <div>
+            <div class="shop-name">${song.title}</div>
+            <div class="shop-meta">${song.genre} • ${song.bpm} BPM</div>
+          </div>
+        </div>
+      `;
+      const btn = document.createElement('button');
+      btn.className = playing ? 'action-btn green' : 'action-btn';
+      btn.textContent = playing ? '🎶 Çalıyor' : '▶ Bu Şarkıyı Çal';
+      btn.addEventListener('click', () => {
+        jukebox.playSong(song.id);
+        this.showToast(`🎵 Çalıyor: ${song.title}`);
+        this.openModal('music', game);
+      });
+      card.appendChild(btn);
+      grid.appendChild(card);
+    }
+    this.el.modalBody.appendChild(grid);
   }
 
   _renderRecipes(game, stationObj) {
