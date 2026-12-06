@@ -174,8 +174,8 @@ export class CafeRenderer {
       else this.drawStaff(entry.data);
     }
 
-    // 7. Storefront Striped Awning & Front Street Props (Trees, Lamps, Cars, Walkers)
-    this.drawFrontAwning(N);
+    // 7. Storefront Entrance Door, Cutaway Facade, Awning & Front Street Props
+    this.drawFrontAwning(N, game);
     this.drawStreetActors(N, game);
     this.drawWarmCeilingLights(N, game);
     if (game.weather === 'rain') this.drawRain(game);
@@ -757,14 +757,149 @@ export class CafeRenderer {
     ctx.restore();
   }
 
-  drawFrontAwning(N) {
-    // Red-and-cream striped Turkish cafe awning over the entrance corner
+  drawFrontAwning(N, game) {
     const ctx = this.ctx;
-    const pA = this.gridToScreen(N - 1.7, N);
-    const pB = this.gridToScreen(N, N);
-    const awH = 42;
-    const stripes = 6;
+    const th = game.currentTheme;
+    const lift = (pt, dy) => ({ x: pt.x, y: pt.y - dy });
+    const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 
+    // 1. Cutaway Front-Left Storefront Wall (0, N) -> (N - 1.55, N)
+    const flStart = this.gridToScreen(0, N);
+    const doorLeft = this.gridToScreen(N - 1.55, N);
+    const doorRight = this.gridToScreen(N - 0.15, N);
+    const frontCorner = this.gridToScreen(N, N);
+    const frEnd = this.gridToScreen(N, 0);
+
+    const lowH = 14;
+    const glassH = 25;
+    // Left low mahogany wainscot + transparent cafe glass pane
+    this.drawQuad(flStart, doorLeft, lift(doorLeft, lowH), lift(flStart, lowH), th.wainscotL, '#2a150b', 1.4);
+    this.drawQuad(
+      lift(flStart, lowH),
+      lift(doorLeft, lowH),
+      lift(doorLeft, glassH),
+      lift(flStart, glassH),
+      'rgba(186, 230, 253, 0.18)',
+      'rgba(245, 185, 66, 0.55)',
+      1.2
+    );
+    // Right low mahogany wainscot + transparent cafe glass pane
+    this.drawQuad(frontCorner, frEnd, lift(frEnd, lowH), lift(frontCorner, lowH), th.wainscotR, '#2a150b', 1.4);
+    this.drawQuad(
+      lift(frontCorner, lowH),
+      lift(frEnd, lowH),
+      lift(frEnd, glassH),
+      lift(frontCorner, glassH),
+      'rgba(186, 230, 253, 0.16)',
+      'rgba(245, 185, 66, 0.55)',
+      1.2
+    );
+
+    // 2. Stone Entrance Step outside the door
+    this.drawQuad(
+      doorLeft,
+      doorRight,
+      { x: doorRight.x - 8, y: doorRight.y + 6 },
+      { x: doorLeft.x - 8, y: doorLeft.y + 6 },
+      '#d6d3d1',
+      '#78716c',
+      1
+    );
+
+    // 3. Authentic Double Wooden & Glass Kıraathane Door (auto-opens when a customer passes!)
+    const doorH = 44;
+    const customerNearDoor = game.customers.some(
+      (c) => c.gx > N - 2.3 && c.gx < N + 0.8 && c.gy > N - 1.6 && c.gy < N + 1.2
+    );
+    const doorMid = lerp(doorLeft, doorRight, 0.5);
+
+    // Door Frame Pillars (left & right carved mahogany posts)
+    ctx.strokeStyle = '#3b1e0f';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(doorLeft.x, doorLeft.y);
+    ctx.lineTo(doorLeft.x, doorLeft.y - doorH);
+    ctx.moveTo(doorRight.x, doorRight.y);
+    ctx.lineTo(doorRight.x, doorRight.y - doorH);
+    ctx.stroke();
+
+    // Door Header Lintel Beam
+    this.drawQuad(
+      lift(doorLeft, doorH - 4),
+      lift(doorRight, doorH - 4),
+      lift(doorRight, doorH + 3),
+      lift(doorLeft, doorH + 3),
+      '#451a03',
+      '#f59e0b',
+      1.2
+    );
+
+    // Swinging Double Glass Doors
+    const drawDoorLeaf = (hinge, edgeClosed, openShiftX, openShiftY) => {
+      const edge = customerNearDoor
+        ? { x: hinge.x + (edgeClosed.x - hinge.x) * 0.42 + openShiftX, y: hinge.y + (edgeClosed.y - hinge.y) * 0.42 + openShiftY }
+        : edgeClosed;
+      // Lower wooden panel
+      this.drawQuad(hinge, edge, lift(edge, 15), lift(hinge, 15), '#6b3719', '#2a150b', 1.3);
+      // Upper warm glass pane
+      this.drawQuad(
+        lift(hinge, 15),
+        lift(edge, 15),
+        lift(edge, doorH - 4),
+        lift(hinge, doorH - 4),
+        'rgba(254, 243, 199, 0.32)',
+        '#3b1e0f',
+        1.5
+      );
+      // Brass door handle
+      const handlePos = lift(lerp(hinge, edge, 0.82), 20);
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(handlePos.x, handlePos.y, 2, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    drawDoorLeaf(doorLeft, doorMid, 8, -9);
+    drawDoorLeaf(doorRight, doorMid, 10, -7);
+
+    // Small glowing "AÇIK" plaque when doors are closed
+    if (!customerNearDoor) {
+      const signPt = lift(doorMid, 27);
+      ctx.fillStyle = '#14532d';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(signPt.x - 12, signPt.y - 5, 24, 10, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fefce8';
+      ctx.font = '800 6.5px Segoe UI';
+      ctx.textAlign = 'center';
+      ctx.fillText('AÇIK', signPt.x, signPt.y + 2.5);
+    }
+
+    // Two warm glowing vintage entrance lanterns on the door posts
+    for (const post of [doorLeft, doorRight]) {
+      const lx = post.x;
+      const ly = post.y - doorH + 10;
+      const lg = ctx.createRadialGradient(lx, ly, 1, lx, ly, 16);
+      lg.addColorStop(0, 'rgba(253, 224, 71, 0.75)');
+      lg.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(lx, ly, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 4. Red-and-Cream Striped Turkish Cafe Awning mounted cleanly on the door lintel!
+    const pA = lift(doorLeft, doorH + 2);
+    const pB = lift(doorRight, doorH + 2);
+    const stripes = 6;
     for (let i = 0; i < stripes; i++) {
       const t0 = i / stripes;
       const t1 = (i + 1) / stripes;
@@ -774,10 +909,10 @@ export class CafeRenderer {
       const y1 = pA.y + (pB.y - pA.y) * t1;
 
       ctx.beginPath();
-      ctx.moveTo(x0, y0 - awH);
-      ctx.lineTo(x1, y1 - awH);
-      ctx.lineTo(x1 - 12, y1 - awH + 16);
-      ctx.lineTo(x0 - 12, y0 - awH + 16);
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.lineTo(x1 - 11, y1 + 14);
+      ctx.lineTo(x0 - 11, y0 + 14);
       ctx.closePath();
       ctx.fillStyle = i % 2 === 0 ? '#b91c1c' : '#fef3c7';
       ctx.fill();
