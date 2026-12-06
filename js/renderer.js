@@ -282,12 +282,13 @@ export class CafeRenderer {
       ctx.fill();
     }
 
-    // Lush park & neighborhood block ground around the cafe
+    // Endless neighborhood ground extending infinitely past all screen edges
+    const INF = 28;
     this.drawQuad(
-      this.gridToScreen(-6.5, -6.5),
-      this.gridToScreen(N + 6.5, -6.5),
-      this.gridToScreen(N + 6.5, N + 6.5),
-      this.gridToScreen(-6.5, N + 6.5),
+      this.gridToScreen(-INF, -12),
+      this.gridToScreen(N + INF, -12),
+      this.gridToScreen(N + INF, N + INF),
+      this.gridToScreen(-INF, N + INF),
       isSunny ? '#497343' : '#325236'
     );
 
@@ -315,21 +316,34 @@ export class CafeRenderer {
       left: '#8da1b9', right: '#abc0d6', roof: '#7c2d12', awning: '#b45309',
     }, 'BERBER', isNight);
 
-    // Stone Sidewalk apron wrapping the front-left & front-right of the cafe
+    // Endless Stone Sidewalks along both sides of the Main Boulevard & Cross Avenue
     this.drawQuad(
-      this.gridToScreen(-1.2, -0.8),
-      this.gridToScreen(N + 1.4, -0.8),
+      this.gridToScreen(-INF, -INF),
+      this.gridToScreen(N + 1.4, -INF),
       this.gridToScreen(N + 1.4, N + 1.5),
-      this.gridToScreen(-1.2, N + 1.5),
-      '#9b9488',
-      '#6e675d',
-      1.5
+      this.gridToScreen(-INF, N + 1.5),
+      '#9b9488'
+    );
+    // Far-side sidewalks across the intersection
+    this.drawQuad(
+      this.gridToScreen(-INF, N + 3.9),
+      this.gridToScreen(N + INF, N + 3.9),
+      this.gridToScreen(N + INF, N + 5.1),
+      this.gridToScreen(-INF, N + 5.1),
+      '#8f887d'
+    );
+    this.drawQuad(
+      this.gridToScreen(N + 3.8, -INF),
+      this.gridToScreen(N + 5.0, -INF),
+      this.gridToScreen(N + 5.0, N + INF),
+      this.gridToScreen(N + 3.8, N + INF),
+      '#8f887d'
     );
 
-    // Sidewalk stone tile lines (lightweight loop)
+    // Sidewalk stone tile lines around the cafe
     ctx.strokeStyle = 'rgba(65, 58, 50, 0.25)';
     ctx.lineWidth = 1;
-    for (let i = 0; i <= N + 1; i++) {
+    for (let i = -6; i <= N + 1; i++) {
       const a = this.gridToScreen(i, N);
       const b = this.gridToScreen(i, N + 1.5);
       ctx.beginPath();
@@ -345,61 +359,74 @@ export class CafeRenderer {
       ctx.stroke();
     }
 
-    // MAIN ASPHALT AVENUE (Front-Right Boulevard: gy from N+1.5 to N+3.8)
+    // ENDLESS MAIN ASPHALT BOULEVARD (extends past both screen edges)
     this.drawQuad(
-      this.gridToScreen(-4, N + 1.5),
-      this.gridToScreen(N + 6, N + 1.5),
-      this.gridToScreen(N + 6, N + 3.9),
-      this.gridToScreen(-4, N + 3.9),
+      this.gridToScreen(-INF, N + 1.5),
+      this.gridToScreen(N + INF, N + 1.5),
+      this.gridToScreen(N + INF, N + 3.9),
+      this.gridToScreen(-INF, N + 3.9),
       '#2d3138'
     );
 
-    // Side Street (Front-Left Avenue: gx from N+1.4 to N+3.6)
+    // ENDLESS CROSS AVENUE (full 4-way city intersection extending past all edges)
     this.drawQuad(
-      this.gridToScreen(N + 1.4, -4),
-      this.gridToScreen(N + 3.8, -4),
-      this.gridToScreen(N + 3.8, N + 3.9),
-      this.gridToScreen(N + 1.4, N + 3.9),
+      this.gridToScreen(N + 1.4, -INF),
+      this.gridToScreen(N + 3.8, -INF),
+      this.gridToScreen(N + 3.8, N + INF),
+      this.gridToScreen(N + 1.4, N + INF),
       '#31363e'
     );
 
-    // Raised curbstone edge along main avenue
+    // Endless Raised Curbstones
     this.drawQuad(
-      this.gridToScreen(-3, N + 1.42),
+      this.gridToScreen(-INF, N + 1.42),
       this.gridToScreen(N + 1.42, N + 1.42),
       this.gridToScreen(N + 1.42, N + 1.58),
-      this.gridToScreen(-3, N + 1.58),
+      this.gridToScreen(-INF, N + 1.58),
       '#c5beb2'
     );
     this.drawQuad(
-      this.gridToScreen(N + 1.32, -3),
-      this.gridToScreen(N + 1.48, -3),
+      this.gridToScreen(N + 1.32, -INF),
+      this.gridToScreen(N + 1.48, -INF),
       this.gridToScreen(N + 1.48, N + 1.58),
       this.gridToScreen(N + 1.32, N + 1.58),
       '#b8b0a4'
     );
+    this.drawQuad(
+      this.gridToScreen(-INF, N + 3.86),
+      this.gridToScreen(N + 1.42, N + 3.86),
+      this.gridToScreen(N + 1.42, N + 4.02),
+      this.gridToScreen(-INF, N + 4.02),
+      '#b8b0a4'
+    );
+    this.drawQuad(
+      this.gridToScreen(N + 3.76, -INF),
+      this.gridToScreen(N + 3.92, -INF),
+      this.gridToScreen(N + 3.92, N + 1.58),
+      this.gridToScreen(N + 3.76, N + 1.58),
+      '#b8b0a4'
+    );
 
-    // Dashed Avenue Lane Markings
+    // Endless Dashed Yellow Avenue Lane Markings (both directions)
     ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
     ctx.lineWidth = 2.5;
     ctx.setLineDash([14, 12]);
-    const roadStart = this.gridToScreen(-3.5, N + 2.7);
-    const roadEnd = this.gridToScreen(N + 5.5, N + 2.7);
+    const roadStart = this.gridToScreen(-INF, N + 2.7);
+    const roadEnd = this.gridToScreen(N + INF, N + 2.7);
     ctx.beginPath();
     ctx.moveTo(roadStart.x, roadStart.y);
     ctx.lineTo(roadEnd.x, roadEnd.y);
     ctx.stroke();
 
-    const sideStart = this.gridToScreen(N + 2.6, -3.5);
-    const sideEnd = this.gridToScreen(N + 2.6, N + 1.3);
+    const sideStart = this.gridToScreen(N + 2.6, -INF);
+    const sideEnd = this.gridToScreen(N + 2.6, N + INF);
     ctx.beginPath();
     ctx.moveTo(sideStart.x, sideStart.y);
     ctx.lineTo(sideEnd.x, sideEnd.y);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Zebra Crosswalk in front of Cafe Entrance
-    ctx.fillStyle = 'rgba(241, 245, 249, 0.75)';
+    // Zebra Crosswalks on both arms of the intersection
     for (let z = 0; z < 4; z++) {
       const gy0 = N + 1.72 + z * 0.52;
       this.drawQuad(
@@ -409,7 +436,21 @@ export class CafeRenderer {
         this.gridToScreen(N - 1.1, gy0 + 0.28),
         'rgba(241, 245, 249, 0.72)'
       );
+      const gx0 = N + 1.62 + z * 0.52;
+      this.drawQuad(
+        this.gridToScreen(gx0, N - 0.9),
+        this.gridToScreen(gx0 + 0.28, N - 0.9),
+        this.gridToScreen(gx0 + 0.28, N + 0.1),
+        this.gridToScreen(gx0, N + 0.1),
+        'rgba(241, 245, 249, 0.72)'
+      );
     }
+
+    // Extra Trees along the far sidewalks so the street feels lush & infinite
+    this.drawTree(this.gridToScreen(1.5, N + 4.7), 0.92);
+    this.drawTree(this.gridToScreen(-2.5, N + 4.7), 0.96);
+    this.drawTree(this.gridToScreen(N + 4.6, 1.5), 0.92);
+    this.drawTree(this.gridToScreen(N + 4.6, 5.5), 0.95);
 
     // Back-side Plane Trees (behind cafe walls)
     this.drawTree(this.gridToScreen(-1.3, 1.2), 1.05);
@@ -1104,10 +1145,10 @@ export class CafeRenderer {
       });
     }
 
-    // Realistic Istanbul Taxis, Dolmuş & Sedans aligned with the Asphalt Avenue (back lane drawn first)
+    // Realistic Istanbul Taxis, Dolmuş & Sedans aligned with the Endless Avenue (enter/exit off-screen)
     const orderedCars = [...game.streetCars].sort((a, b) => (b.dir > 0 ? 1 : 0) - (a.dir > 0 ? 1 : 0));
     for (const car of orderedCars) {
-      const gx = -3.0 + car.pos * (N + 7.5);
+      const gx = -10.0 + car.pos * (N + 22.0);
       const laneGy = car.dir > 0 ? N + 2.12 : N + 3.28;
       const p = this.gridToScreen(gx, laneGy);
       this.drawIsoCar(p.x, p.y, car, game);
