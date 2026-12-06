@@ -739,10 +739,11 @@ export class CafeRenderer {
       });
     }
 
-    // Realistic Istanbul Taxis, Dolmuş & Sedans aligned with the Asphalt Avenue
-    for (const car of game.streetCars) {
+    // Realistic Istanbul Taxis, Dolmuş & Sedans aligned with the Asphalt Avenue (back lane drawn first)
+    const orderedCars = [...game.streetCars].sort((a, b) => (b.dir > 0 ? 1 : 0) - (a.dir > 0 ? 1 : 0));
+    for (const car of orderedCars) {
       const gx = -3.0 + car.pos * (N + 7.5);
-      const laneGy = car.dir > 0 ? N + 2.18 : N + 3.22;
+      const laneGy = car.dir > 0 ? N + 2.12 : N + 3.28;
       const p = this.gridToScreen(gx, laneGy);
       this.drawIsoCar(p.x, p.y, car, game);
     }
@@ -858,7 +859,9 @@ export class CafeRenderer {
         ctx.fillStyle = c % 2 === 0 ? '#111827' : '#ffffff';
         ctx.fillRect(-len * 0.36 + c * (len * 0.09), -hgt * 0.34, len * 0.09, 3 * scale);
       }
-      // Glowing roof taxi lamp
+      // Glowing roof taxi lamp (keep text un-mirrored in both directions)
+      ctx.save();
+      if (car.dir < 0) ctx.scale(-1, 1);
       ctx.fillStyle = '#111827';
       ctx.beginPath();
       ctx.roundRect(-10 * scale, -hgt * 1.32, 20 * scale, 6.5 * scale, 2);
@@ -867,6 +870,7 @@ export class CafeRenderer {
       ctx.font = `900 ${Math.max(5.5, 6 * scale)}px Segoe UI`;
       ctx.textAlign = 'center';
       ctx.fillText('TAKSİ', 0, -hgt * 1.32 + 5 * scale);
+      ctx.restore();
     }
 
     // Front Headlight & Rear Red Brake Taillight
