@@ -58,6 +58,8 @@ document.querySelectorAll('.dock-btn').forEach((btn) => {
 
 // HUD controls
 document.getElementById('btnParty').addEventListener('click', () => game.triggerParty());
+document.getElementById('btnEditMode')?.addEventListener('click', () => game.toggleEditMode());
+document.getElementById('btnSellSelected')?.addEventListener('click', () => game.sellMovingObject());
 document.getElementById('btnDerby')?.addEventListener('click', () => game.triggerMatchDay());
 document.getElementById('btnWeather')?.addEventListener('click', () => game.cycleWeather(true));
 document.getElementById('btnCancelPlace').addEventListener('click', () => game.cancelPlacement());
@@ -96,7 +98,7 @@ document.getElementById('modalBackdrop').addEventListener('click', (ev) => {
 });
 window.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape') {
-    if (game.placingItemId) game.cancelPlacement();
+    if (game.placingItemId || game.editMode) game.cancelPlacement();
     else ui.closeModal();
   }
 });

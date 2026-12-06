@@ -37,6 +37,7 @@
 
       <div class="hud-right">
         <button id="btnParty" class="hud-btn party-btn hidden" title="Kafe Partisini Başlat!">🎉 PARTİ!</button>
+        <button id="btnEditMode" class="hud-btn" title="Eşyaları Taşı & Kafe Düzenle">🛠️ Düzenle</button>
         <button id="btnDerby" class="hud-btn" title="Derbi Günü Başlat (TV Gerekli)">📺 Derbi</button>
         <button id="btnWeather" class="hud-btn" title="Hava Durumunu Değiştir">🌆</button>
         <button id="btnSpeed" class="hud-btn" title="Oyun Hızı">1x</button>
@@ -45,10 +46,13 @@
       </div>
     </header>
 
-    <!-- YERLEŞTİRME MODU BANNER'I -->
+    <!-- YERLEŞTİRME & DÜZENLEME MODU BANNER'I -->
     <div id="placementBanner" class="placement-banner hidden">
       <span id="placementText">Yerleştirilecek eşyayı seçtiğiniz boş kareye dokunun</span>
-      <button id="btnCancelPlace" class="btn-cancel-place">İptal (Esc)</button>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="btnSellSelected" class="btn-cancel-place hidden" style="background:#b91c1c;">🗑️ Sat (+50% 🪙)</button>
+        <button id="btnCancelPlace" class="btn-cancel-place">Bitir / İptal (Esc)</button>
+      </div>
     </div>
 
     <!-- ANA OYUN TUVALİ -->

@@ -44,6 +44,8 @@ export class OzCafeGame {
     this.cat = { gx: 2.5, gy: 4.2, tx: 4.0, ty: 4.8, anim: 0, wait: 1.5, petCooldown: 0 };
 
     this.placingItemId = null;
+    this.editMode = false;
+    this.movingObject = null;
     this.hoverTile = null;
 
     this.customers = [];
@@ -428,13 +430,50 @@ export class OzCafeGame {
       this.onToast(`Yeterli altın yok! (${item.price} 🪙 gerekli)`);
       return;
     }
+    this.editMode = false;
+    this.movingObject = null;
     this.placingItemId = itemId;
     this.onUIUpdate();
   }
 
   cancelPlacement() {
     this.placingItemId = null;
+    this.editMode = false;
+    this.movingObject = null;
     this.onUIUpdate();
+  }
+
+  toggleEditMode() {
+    this.placingItemId = null;
+    this.editMode = !this.editMode;
+    this.movingObject = null;
+    sfx.pop();
+    if (this.editMode) {
+      this.onToast('🛠️ Düzenleme Modu açıldı! Taşımak istediğin eşyaya tıkla.');
+    } else {
+      this.onToast('✅ Kafe düzeni kaydedildi!');
+      this.save();
+    }
+    this.onUIUpdate();
+  }
+
+  sellMovingObject() {
+    if (!this.movingObject) return;
+    const obj = this.movingObject;
+    const sameTypeCount = this.state.objects.filter((o) => o.type === obj.type).length;
+    if ((obj.type === 'stove' || obj.type === 'counter' || obj.type === 'espresso') && sameTypeCount <= 1) {
+      this.onToast('Son mutfak ekipmanını satamazsın!');
+      return;
+    }
+    const item = getShopItemById(obj.itemId);
+    const refund = Math.round((item?.price || 80) * 0.5);
+    this.state.objects = this.state.objects.filter((o) => o.id !== obj.id);
+    this.state.coins += refund;
+    this.movingObject = null;
+    sfx.coin();
+    this.save();
+    this.onUIUpdate();
+    this.onToast(`💰 ${item?.name || 'Eşya'} satıldı (+${refund} 🪙)`);
   }
 
   handleCanvasClick(sx, sy) {
@@ -444,7 +483,7 @@ export class OzCafeGame {
 
     // Check if player clicked the Cafe Cat (Tekir)
     const catPos = this.renderer.gridToScreen(this.cat.gx, this.cat.gy);
-    if (Math.hypot(sx - catPos.x, sy - (catPos.y + 8)) < 26 && !this.placingItemId) {
+    if (Math.hypot(sx - catPos.x, sy - (catPos.y + 8)) < 26 && !this.placingItemId && !this.editMode) {
       if (this.cat.petCooldown <= 0) {
         this.cat.petCooldown = 3.5;
         this.state.coins += 12;
@@ -457,6 +496,56 @@ export class OzCafeGame {
       } else {
         this.spawnFloat('🐱 Mırrr ♥', catPos.x, catPos.y - 24, '#f9a8d4');
       }
+      return;
+    }
+
+    // Edit / Move Furniture Mode
+    if (this.editMode) {
+      const clickedObj = this.state.objects.find((o) => o.gx === gx && o.gy === gy);
+      if (!this.movingObject) {
+        if (clickedObj) {
+          this.movingObject = clickedObj;
+          const it = getShopItemById(clickedObj.itemId);
+          sfx.pop();
+          this.onToast(`📦 ${it?.name || 'Eşya'} seçildi — Taşımak için boş bir kareye tıkla!`);
+          this.onUIUpdate();
+        } else {
+          this.onToast('Önce taşımak istediğin bir masa, tezgâh veya dekor seç.');
+        }
+        return;
+      }
+
+      // If user clicks another object while moving, switch selection to it
+      if (clickedObj && clickedObj.id !== this.movingObject.id) {
+        this.movingObject = clickedObj;
+        const it = getShopItemById(clickedObj.itemId);
+        sfx.pop();
+        this.onToast(`📦 ${it?.name || 'Eşya'} seçildi — Boş bir kareye tıkla!`);
+        this.onUIUpdate();
+        return;
+      }
+
+      // If user clicks the same tile, deselect
+      if (clickedObj && clickedObj.id === this.movingObject.id) {
+        this.movingObject = null;
+        sfx.pop();
+        this.onUIUpdate();
+        return;
+      }
+
+      // Move to empty valid tile
+      if (!this.canPlaceAt(gx, gy)) {
+        this.onToast('Giriş kapısına yerleştiremezsin! Başka bir boş kare seç.');
+        return;
+      }
+      this.movingObject.gx = gx;
+      this.movingObject.gy = gy;
+      const p = this.renderer.gridToScreen(gx, gy);
+      this.spawnFloat('✨ Taşındı!', p.x, p.y - 14, '#86efac');
+      this.movingObject = null;
+      sfx.pop();
+      this.save();
+      this.onUIUpdate();
       return;
     }
 

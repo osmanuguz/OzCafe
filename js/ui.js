@@ -35,6 +35,8 @@ export class CafeUI {
       derbyTimer: document.getElementById('derbyTimer'),
       placementBanner: document.getElementById('placementBanner'),
       placementText: document.getElementById('placementText'),
+      btnSellSelected: document.getElementById('btnSellSelected'),
+      btnEditMode: document.getElementById('btnEditMode'),
       cateringBadge: document.getElementById('cateringBadge'),
       questBadge: document.getElementById('questBadge'),
       wheelBadge: document.getElementById('wheelBadge'),
@@ -112,8 +114,23 @@ export class CafeUI {
       const it = getShopItemById(game.placingItemId);
       this.el.placementText.textContent = `${it.icon} ${it.name} (${it.price} 🪙) — Yerleştirmek için kafede boş bir kareye dokun`;
       this.el.placementBanner.classList.remove('hidden');
+      this.el.btnSellSelected?.classList.add('hidden');
+    } else if (game.editMode) {
+      if (game.movingObject) {
+        const it = getShopItemById(game.movingObject.itemId);
+        this.el.placementText.textContent = `📦 ${it?.icon || '🪑'} ${it?.name || 'Eşya'} seçildi — Taşımak için boş bir kareye tıkla!`;
+        this.el.btnSellSelected?.classList.remove('hidden');
+      } else {
+        this.el.placementText.textContent = '🛠️ Düzenleme Modu: Taşımak istediğin masa, ocak, tezgâh veya dekora tıkla!';
+        this.el.btnSellSelected?.classList.add('hidden');
+      }
+      this.el.placementBanner.classList.remove('hidden');
     } else {
       this.el.placementBanner.classList.add('hidden');
+      this.el.btnSellSelected?.classList.add('hidden');
+    }
+    if (this.el.btnEditMode) {
+      this.el.btnEditMode.textContent = game.editMode ? '✅ Bitir' : '🛠️ Düzenle';
     }
 
     // Quest badge

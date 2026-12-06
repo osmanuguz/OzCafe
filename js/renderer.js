@@ -133,8 +133,12 @@ export class CafeRenderer {
     // 4. Floor Tiles (Theme-Aware Kitchen + Salon Parquet)
     this.drawFloor(N, game);
 
-    // 5. Placement Highlight
-    if (game.placingItemId && game.hoverTile) {
+    // 5. Placement & Edit-Mode Highlights
+    if (game.editMode && game.movingObject) {
+      const mp = this.gridToScreen(game.movingObject.gx, game.movingObject.gy);
+      this.drawDiamond(mp.x, mp.y, this.tileW, this.tileH, 'rgba(250, 204, 21, 0.35)', '#facc15', 3);
+    }
+    if ((game.placingItemId || (game.editMode && game.movingObject)) && game.hoverTile) {
       const { gx, gy } = game.hoverTile;
       if (gx >= 0 && gy >= 0 && gx < N && gy < N) {
         const valid = game.canPlaceAt(gx, gy);
@@ -148,6 +152,15 @@ export class CafeRenderer {
           valid ? '#22c55e' : '#ef4444',
           2.5
         );
+      }
+    } else if (game.editMode && game.hoverTile) {
+      const { gx, gy } = game.hoverTile;
+      if (gx >= 0 && gy >= 0 && gx < N && gy < N) {
+        const hasObj = game.state.objects.some((o) => o.gx === gx && o.gy === gy);
+        if (hasObj) {
+          const p = this.gridToScreen(gx, gy);
+          this.drawDiamond(p.x, p.y, this.tileW, this.tileH, 'rgba(250, 204, 21, 0.28)', '#fde047', 2.2);
+        }
       }
     }
 
