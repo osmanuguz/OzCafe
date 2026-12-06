@@ -262,7 +262,7 @@ function mountPisti(stage, game, getBet) {
 }
 
 // ------------------------------------------------------------
-// 2. OKEY (HIZLI KLASİK OKEY — 14 TAŞ ISTAKA + OKEY BİTİR)
+// 2. 4 KİŞİLİK GERÇEK OKEY (SEN vs AHMET ABİ, HASAN USTA, KEMAL BEY)
 // ------------------------------------------------------------
 function mountOkey(stage, game, getBet) {
   const colors = [
@@ -274,10 +274,13 @@ function mountOkey(stage, game, getBet) {
 
   let pool = [];
   let rack = [];
-  let discard = null;
+  let bots = [];
+  let discard = null; // Tile passed to your left from Kemal Bey (seat 3)
   let okeyTile = null;
+  let turnIdx = 0; // 0 = Sen, 1 = Ahmet Abi, 2 = Hasan Usta, 3 = Kemal Bey
   let phase = 'discard'; // 'draw' | 'discard'
-  let status = 'Elinde 15 taş var! Bir taş atarak başla; 3+ seri veya per yapıp Okey Bitir!';
+  let gameOver = false;
+  let status = '4 Kişilik Okey masası kuruldu! İlk taşını atarak oyunu başlat.';
 
   const makePool = () => {
     const p = [];
@@ -293,10 +296,8 @@ function mountOkey(stage, game, getBet) {
 
   const isOkey = (t) => okeyTile && t.color === okeyTile.color && t.num === okeyTile.num;
 
-  // Count how many tiles belong to valid 3+ runs or same-number 3+ sets
   const countValidTiles = (tiles) => {
     const used = new Set();
-    // Check same-color runs (e.g. 5-6-7)
     for (const col of colors) {
       const same = tiles
         .filter((t) => t.color === col.id && !isOkey(t))
@@ -312,7 +313,6 @@ function mountOkey(stage, game, getBet) {
       }
       if (run.length >= 3) run.forEach((x) => used.add(x.id));
     }
-    // Check same-number different-color sets (e.g. R7 B7 K7)
     for (let n = 1; n <= 13; n++) {
       const group = [];
       const seenCol = new Set();
@@ -324,7 +324,6 @@ function mountOkey(stage, game, getBet) {
       }
       if (group.length >= 3) group.forEach((x) => used.add(x.id));
     }
-    // Okey wild tiles always count as valid!
     for (const t of tiles) {
       if (isOkey(t)) used.add(t.id);
     }
@@ -336,10 +335,66 @@ function mountOkey(stage, game, getBet) {
     const gosterge = pool.pop();
     okeyTile = { color: gosterge.color, hex: gosterge.hex, num: gosterge.num === 13 ? 1 : gosterge.num + 1 };
     rack = pool.splice(0, 15);
+    bots = [
+      { name: 'Ahmet Abi', avatar: '🧔', seat: 'Sağ', rack: pool.splice(0, 14), lastAction: 'Hazır' },
+      { name: 'Hasan Usta', avatar: '👴', seat: 'Karşı', rack: pool.splice(0, 14), lastAction: 'Hazır' },
+      { name: 'Kemal Bey', avatar: '👨', seat: 'Sol', rack: pool.splice(0, 14), lastAction: 'Hazır' },
+    ];
     discard = pool.pop();
+    turnIdx = 0;
     phase = 'discard';
-    status = `Okey taşı: ${okeyTile.num} (${colors.find((c) => c.id === okeyTile.color).label})! Önce bir taş at, sonra çek-at ile 12+ taşını per/seri yap!`;
+    gameOver = false;
+    status = `4 Kişilik Okey başladı! Okey: ${okeyTile.num} (${colors.find((c) => c.id === okeyTile.color).label}). İlk 1 taşı at!`;
     render();
+  };
+
+  const runBotTurns = (botStep, prevDiscard) => {
+    if (gameOver) return;
+    if (botStep >= 3) {
+      discard = prevDiscard;
+      turnIdx = 0;
+      phase = 'draw';
+      status = `Kemal Bey ${discard ? `${discard.num} attı` : 'pas geçti'}. Sıra sende: Ortadan veya Yandan taş çek!`;
+      render();
+      return;
+    }
+
+    turnIdx = botStep + 1;
+    const bot = bots[botStep];
+    status = `⏳ Sıra ${bot.name}'de (${bot.seat})...`;
+    render();
+
+    setTimeout(() => {
+      if (gameOver) return;
+      // Bot draws from prevDiscard or pool
+      let drawn = null;
+      if (prevDiscard && Math.random() < 0.25) {
+        drawn = prevDiscard;
+        bot.lastAction = `Yandan ${drawn.num} aldı`;
+      } else if (pool.length > 0) {
+        drawn = pool.pop();
+        bot.lastAction = 'Ortadan çekti';
+      }
+      if (drawn) bot.rack.push(drawn);
+
+      // Bot discards a non-matching tile
+      const valid = countValidTiles(bot.rack);
+      let dropIdx = bot.rack.findIndex((t) => !valid.has(t.id) && !isOkey(t));
+      if (dropIdx === -1) dropIdx = 0;
+      const dropped = bot.rack.splice(dropIdx, 1)[0];
+      bot.lastAction = `${dropped.num} attı`;
+      sfx.pop();
+
+      // Check if bot finished (rare enough to keep player fun)
+      if (countValidTiles(bot.rack).size >= 14) {
+        gameOver = true;
+        status = `😅 ${bot.name} Okey açtı ve eli kazandı! "Yeni El" ile rövanş al.`;
+        render();
+        return;
+      }
+
+      runBotTurns(botStep + 1, dropped);
+    }, 380);
   };
 
   const renderTile = (t, isValid, clickable, onClick) => {
@@ -354,24 +409,44 @@ function mountOkey(stage, game, getBet) {
 
   const render = () => {
     const validSet = countValidTiles(rack);
-    const canFinish = rack.length === 14 && validSet.size >= 12;
+    const canFinish = !gameOver && turnIdx === 0 && rack.length === 14 && validSet.size >= 12;
 
     stage.innerHTML = `
       <div class="mg-header">
-        <span>🎲 <strong>Okey</strong> • Kalan Taş: ${pool.length} • Eşleşen: <strong>${validSet.size}/14</strong></span>
+        <span>🎲 <strong>4 Kişilik Okey</strong> • Kalan Taş: ${pool.length} • Okey: <strong style="color:${okeyTile.hex}">${okeyTile.num}</strong> • Eşleşen: <strong>${validSet.size}/14</strong></span>
         <div style="display:flex;gap:6px;">
           <button id="btnOkeySortRun" class="action-btn" style="width:auto;padding:5px 9px;font-size:11.5px;">Seri Diz</button>
           <button id="btnOkeySortSet" class="action-btn" style="width:auto;padding:5px 9px;font-size:11.5px;">Per Diz</button>
           <button id="btnOkeyNew" class="action-btn" style="width:auto;padding:5px 9px;font-size:11.5px;">Yeni El</button>
         </div>
       </div>
+
+      <div class="okey-players-bar">
+        ${bots
+          .map(
+            (b, i) => `
+          <div class="okey-seat ${turnIdx === i + 1 ? 'active' : ''}">
+            <span class="os-ico">${b.avatar}</span>
+            <div>
+              <div class="os-name">${b.name} (${b.seat})</div>
+              <div class="os-meta">${b.rack.length} taş • ${b.lastAction}</div>
+            </div>
+          </div>`
+          )
+          .join('')}
+      </div>
+
       <div class="mg-status">${status}</div>
       <div class="mg-table-area" style="display:flex;justify-content:center;align-items:center;gap:18px;flex-wrap:wrap;">
-        <button id="btnDrawDeck" class="action-btn" style="width:auto;" ${phase !== 'draw' || pool.length === 0 ? 'disabled' : ''}>🧱 Ortadan Çek (${pool.length})</button>
+        <button id="btnDrawDeck" class="action-btn" style="width:auto;" ${
+          gameOver || turnIdx !== 0 || phase !== 'draw' || pool.length === 0 ? 'disabled' : ''
+        }>🧱 Ortadan Çek (${pool.length})</button>
         <div id="okeyDiscardSlot" style="display:flex;align-items:center;gap:8px;"></div>
         <button id="btnOkeyFinish" class="action-btn green" style="width:auto;" ${canFinish ? '' : 'disabled'}>🏆 Okey Bitir! (${validSet.size}/12+)</button>
       </div>
-      <div class="mg-hand-label">Istakan (${rack.length} taş — ${phase === 'discard' ? 'Atmak için bir taşa tıkla' : 'Önce taş çek'}):</div>
+      <div class="mg-hand-label">Senin Istakan (${rack.length} taş — ${
+        turnIdx !== 0 ? 'Diğer oyuncular oynuyor...' : phase === 'discard' ? 'Atmak için 1 taşa tıkla' : 'Önce taş çek'
+      }):</div>
       <div id="okeyRack" class="okey-rack"></div>
     `;
 
@@ -387,17 +462,18 @@ function mountOkey(stage, game, getBet) {
       render();
     });
     stage.querySelector('#btnDrawDeck').addEventListener('click', () => {
-      if (phase !== 'draw' || pool.length === 0) return;
+      if (gameOver || turnIdx !== 0 || phase !== 'draw' || pool.length === 0) return;
       rack.push(pool.pop());
       phase = 'discard';
-      status = 'Taş çektin! Şimdi ıstakandan işine yaramayan 1 taşı at.';
+      status = 'Ortadan taş çektin! Şimdi ıstakandan 1 taş at.';
       sfx.pop();
       render();
     });
     stage.querySelector('#btnOkeyFinish').addEventListener('click', () => {
       if (!canFinish) return;
-      game.awardMiniGameWin('Okey', 130, 50, getBet());
-      status = '🏆 TEBRİKLER! Okey elini açtın ve +130 🪙 kazandın!';
+      gameOver = true;
+      game.awardMiniGameWin('4 Kişilik Okey', 150, 55, getBet());
+      status = '🏆 TEBRİKLER! 4 kişilik masada Okey açtın ve +150 🪙 kazandın!';
       render();
     });
 
@@ -405,12 +481,12 @@ function mountOkey(stage, game, getBet) {
     if (discard) {
       const lbl = document.createElement('span');
       lbl.style.fontSize = '12px';
-      lbl.textContent = 'Yandan Al:';
+      lbl.textContent = 'Kemal Bey\'den Yandan Al:';
       dSlot.appendChild(lbl);
       dSlot.appendChild(
-        renderTile(discard, false, phase === 'draw', () => {
+        renderTile(discard, false, !gameOver && turnIdx === 0 && phase === 'draw', () => {
           rack.push(discard);
-          discard = pool.length ? pool.pop() : null;
+          discard = null;
           phase = 'discard';
           status = 'Yandaki taşı aldın! Şimdi ıstakandan 1 taş at.';
           sfx.pop();
@@ -422,16 +498,10 @@ function mountOkey(stage, game, getBet) {
     const rEl = stage.querySelector('#okeyRack');
     rack.forEach((t, idx) => {
       rEl.appendChild(
-        renderTile(t, validSet.has(t.id), phase === 'discard', () => {
-          discard = rack.splice(idx, 1)[0];
-          // Simulate opponent drawing/discarding a fresh tile
-          if (pool.length > 0 && Math.random() < 0.65) {
-            discard = pool.pop();
-          }
-          phase = 'draw';
-          status = 'Taş attın! Sıra tekrar sende: ortadan veya yandan taş çek.';
+        renderTile(t, validSet.has(t.id), !gameOver && turnIdx === 0 && phase === 'discard', () => {
+          const thrown = rack.splice(idx, 1)[0];
           sfx.pop();
-          render();
+          runBotTurns(0, thrown);
         })
       );
     });
