@@ -717,75 +717,292 @@ export class CafeRenderer {
     this.drawTree(this.gridToScreen(-0.8, N + 0.9), 0.95);
     this.drawTree(this.gridToScreen(N + 0.9, N + 0.9), 0.9);
 
-    // Animated Pedestrians on the front sidewalk
+    // Realistic Animated Pedestrians on BOTH Sidewalks (front & right)
     for (const w of game.streetWalkers) {
-      const gx = -1.5 + w.pos * (N + 2.5);
-      const gy = N + 0.72;
-      const p = this.gridToScreen(gx, gy);
-      const bob = Math.abs(Math.sin(w.phase)) * 3;
-      const ctx = this.ctx;
-
-      ctx.fillStyle = 'rgba(0,0,0,0.28)';
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y + 4, 8, 3.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = w.color;
-      ctx.beginPath();
-      ctx.roundRect(p.x - 6, p.y - 16 - bob, 12, 16, 4);
-      ctx.fill();
-
-      ctx.fillStyle = '#fde6c4';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y - 21 - bob, 6, 0, Math.PI * 2);
-      ctx.fill();
+      let p;
+      if (w.side === 'right') {
+        const gy = -0.8 + w.pos * (N + 1.8);
+        p = this.gridToScreen(N + 0.68, gy);
+      } else {
+        const gx = -1.6 + w.pos * (N + 2.8);
+        p = this.gridToScreen(gx, N + 0.72);
+      }
+      this.drawRealisticHuman(p.x, p.y + 4, {
+        coat: w.coat || '#334155',
+        pants: w.pants || '#1e293b',
+        skin: w.skin || '#f1c29b',
+        hair: w.hair || '#1c1917',
+        mustache: !!w.mustache,
+        phase: w.phase,
+        walking: true,
+        scale: 0.88,
+      });
     }
 
-    // Animated Cars & Yellow Istanbul Taxi on the Main Avenue
+    // Realistic Istanbul Taxis, Dolmuş & Sedans aligned with the Asphalt Avenue
     for (const car of game.streetCars) {
       const gx = -3.0 + car.pos * (N + 7.5);
-      const laneGy = car.dir > 0 ? N + 2.15 : N + 3.25;
+      const laneGy = car.dir > 0 ? N + 2.18 : N + 3.22;
       const p = this.gridToScreen(gx, laneGy);
-      this.drawIsoCar(p.x, p.y, car);
+      this.drawIsoCar(p.x, p.y, car, game);
     }
   }
 
-  drawIsoCar(x, y, car) {
+  drawIsoCar(x, y, car, game) {
     const ctx = this.ctx;
-    const cw = this.tileW * 0.95;
-    const ch = this.tileH * 0.75;
+    const roadAngle = Math.atan2(this.tileH, this.tileW);
+    const scale = this.tileW / 72;
+    const isDolmus = car.type === 'dolmus';
+    const isTaxi = car.type === 'taxi';
+    const len = (isDolmus ? 74 : 64) * scale;
+    const hgt = (isDolmus ? 26 : 21) * scale;
 
-    // Ground shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.38)';
-    ctx.beginPath();
-    ctx.ellipse(x, y + ch * 0.55, cw * 0.52, ch * 0.42, 0.42, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.save();
+    ctx.translate(x, y + 6 * scale);
+    ctx.rotate(roadAngle);
+    if (car.dir < 0) ctx.scale(-1, 1);
 
-    // Car chassis
-    const bodyDark = car.type === 'taxi' ? '#ca8a04' : car.type === 'van' ? '#0284c7' : '#b91c1c';
-    const bodyMid = car.type === 'taxi' ? '#eab308' : car.type === 'van' ? '#0ea5e9' : '#dc2626';
-    this.drawIsoBox(x, y, cw, ch, 13, car.color, bodyDark, bodyMid, 'rgba(0,0,0,0.25)');
-
-    // Cabin roof
-    this.drawIsoBox(x, y - 12, cw * 0.58, ch * 0.62, 10, '#e2e8f0', '#334155', '#475569', 'rgba(0,0,0,0.2)');
-
-    // Istanbul Taxi roof sign
-    if (car.type === 'taxi') {
-      ctx.fillStyle = '#111827';
-      ctx.fillRect(x - 10, y - 27, 20, 7);
-      ctx.fillStyle = '#facc15';
-      ctx.font = '900 6px Segoe UI';
-      ctx.textAlign = 'center';
-      ctx.fillText('TAKSİ', x, y - 21.5);
+    // Realistic headlight beam cone on asphalt during evening / rain
+    if (game && game.weather !== 'sunny') {
+      const beam = ctx.createLinearGradient(len * 0.45, 0, len * 1.35, 0);
+      beam.addColorStop(0, 'rgba(254, 240, 138, 0.48)');
+      beam.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(len * 0.46, -5 * scale);
+      ctx.lineTo(len * 1.35, -16 * scale);
+      ctx.lineTo(len * 1.35, 14 * scale);
+      ctx.lineTo(len * 0.46, 5 * scale);
+      ctx.closePath();
+      ctx.fill();
     }
 
-    // Headlight beam dot
-    const hlX = car.dir > 0 ? x + cw * 0.34 : x - cw * 0.34;
-    const hlY = car.dir > 0 ? y + ch * 0.58 : y + ch * 0.25;
-    ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
+    // Ground contact shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
     ctx.beginPath();
-    ctx.arc(hlX, hlY, 3.5, 0, Math.PI * 2);
+    ctx.ellipse(0, 5 * scale, len * 0.56, 10 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // Lower body chassis with metallic gradient
+    const bodyGrad = ctx.createLinearGradient(0, -hgt, 0, 4 * scale);
+    if (isTaxi) {
+      bodyGrad.addColorStop(0, '#fde047');
+      bodyGrad.addColorStop(0.55, '#eab308');
+      bodyGrad.addColorStop(1, '#a16207');
+    } else if (isDolmus) {
+      bodyGrad.addColorStop(0, '#ffffff');
+      bodyGrad.addColorStop(0.6, '#e2e8f0');
+      bodyGrad.addColorStop(1, '#94a3b8');
+    } else {
+      bodyGrad.addColorStop(0, '#dc2626');
+      bodyGrad.addColorStop(0.55, '#991b1b');
+      bodyGrad.addColorStop(1, '#450a0a');
+    }
+
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(-len * 0.5, -hgt * 0.58, len, hgt * 0.68, [6 * scale, 9 * scale, 4 * scale, 4 * scale]);
+    ctx.fill();
+    ctx.stroke();
+
+    // Sloped Cabin / Glass Greenhouse
+    ctx.fillStyle = isDolmus ? '#f8fafc' : isTaxi ? '#facc15' : '#b91c1c';
+    ctx.beginPath();
+    if (isDolmus) {
+      ctx.roundRect(-len * 0.46, -hgt * 1.08, len * 0.86, hgt * 0.58, [6 * scale, 8 * scale, 2, 2]);
+    } else {
+      ctx.moveTo(-len * 0.34, -hgt * 0.54);
+      ctx.lineTo(-len * 0.2, -hgt * 1.05);
+      ctx.lineTo(len * 0.16, -hgt * 1.05);
+      ctx.lineTo(len * 0.32, -hgt * 0.54);
+      ctx.closePath();
+    }
+    ctx.fill();
+    ctx.stroke();
+
+    // Tinted Realistic Windows + Sky Reflection Sheen
+    const winGrad = ctx.createLinearGradient(0, -hgt * 1.02, 0, -hgt * 0.56);
+    winGrad.addColorStop(0, '#38bdf8');
+    winGrad.addColorStop(0.4, '#1e293b');
+    winGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = winGrad;
+    if (isDolmus) {
+      for (let i = 0; i < 4; i++) {
+        ctx.fillRect(-len * 0.4 + i * len * 0.2, -hgt * 0.98, len * 0.16, hgt * 0.36);
+      }
+      // Classic Istanbul Dolmuş blue stripe
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(-len * 0.48, -hgt * 0.38, len * 0.96, 3.2 * scale);
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(-len * 0.27, -hgt * 0.58);
+      ctx.lineTo(-len * 0.17, -hgt * 0.96);
+      ctx.lineTo(len * 0.13, -hgt * 0.96);
+      ctx.lineTo(len * 0.26, -hgt * 0.58);
+      ctx.closePath();
+      ctx.fill();
+      // Window B-pillar
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-len * 0.02, -hgt * 0.96);
+      ctx.lineTo(-len * 0.02, -hgt * 0.58);
+      ctx.stroke();
+    }
+
+    // Classic Black-and-White Checkered Istanbul Taxi Stripe + Glowing TAKSİ Roof Sign
+    if (isTaxi) {
+      for (let c = 0; c < 8; c++) {
+        ctx.fillStyle = c % 2 === 0 ? '#111827' : '#ffffff';
+        ctx.fillRect(-len * 0.36 + c * (len * 0.09), -hgt * 0.34, len * 0.09, 3 * scale);
+      }
+      // Glowing roof taxi lamp
+      ctx.fillStyle = '#111827';
+      ctx.beginPath();
+      ctx.roundRect(-10 * scale, -hgt * 1.32, 20 * scale, 6.5 * scale, 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.font = `900 ${Math.max(5.5, 6 * scale)}px Segoe UI`;
+      ctx.textAlign = 'center';
+      ctx.fillText('TAKSİ', 0, -hgt * 1.32 + 5 * scale);
+    }
+
+    // Front Headlight & Rear Red Brake Taillight
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(len * 0.44, -hgt * 0.4, 4 * scale, 4.5 * scale);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(-len * 0.5, -hgt * 0.4, 3.5 * scale, 4.5 * scale);
+
+    // Rubber Tires + Silver Alloy Rims
+    const wheelXs = [-len * 0.3, len * 0.3];
+    for (const wx of wheelXs) {
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(wx, 2 * scale, 6.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.arc(wx, 2 * scale, 3 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      ctx.arc(wx, 2 * scale, 1.1 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  drawRealisticHuman(x, y, opts) {
+    const ctx = this.ctx;
+    const s = opts.scale || 1;
+    const stride = opts.walking ? Math.sin(opts.phase || 0) : 0;
+    const bob = opts.walking ? Math.abs(Math.sin(opts.phase || 0)) * 2.4 * s : 0;
+    const seated = !!opts.seated;
+    const baseY = y - bob;
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 2 * s, 9.5 * s, 4.2 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Animated legs & shoes
+    if (!seated) {
+      const legOffset = stride * 4.5 * s;
+      // Left leg
+      ctx.strokeStyle = opts.pants || '#1e293b';
+      ctx.lineWidth = 3.6 * s;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x - 3 * s, baseY - 11 * s);
+      ctx.lineTo(x - 3 * s + legOffset, baseY - 1.5 * s);
+      ctx.stroke();
+      // Right leg
+      ctx.beginPath();
+      ctx.moveTo(x + 3 * s, baseY - 11 * s);
+      ctx.lineTo(x + 3 * s - legOffset, baseY - 1.5 * s);
+      ctx.stroke();
+      // Shoes
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.ellipse(x - 3 * s + legOffset, baseY - 0.5 * s, 2.8 * s, 1.6 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 3 * s - legOffset, baseY - 0.5 * s, 2.8 * s, 1.6 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Torso / Tailored Jacket
+    const torsoY = seated ? baseY - 21 * s : baseY - 25 * s;
+    ctx.fillStyle = opts.coat || '#334155';
+    ctx.beginPath();
+    ctx.roundRect(x - 7.5 * s, torsoY, 15 * s, 15.5 * s, 5 * s);
+    ctx.fill();
+
+    // Shirt collar / V-neck detail
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(x - 2.6 * s, torsoY);
+    ctx.lineTo(x + 2.6 * s, torsoY);
+    ctx.lineTo(x, torsoY + 5 * s);
+    ctx.closePath();
+    ctx.fill();
+
+    // Apron for staff
+    if (opts.apronColor) {
+      ctx.fillStyle = opts.apronColor;
+      ctx.fillRect(x - 6 * s, torsoY + 6.5 * s, 12 * s, 9 * s);
+    }
+
+    // Swinging Arms & Hands
+    const armSwing = stride * 3.5 * s;
+    ctx.strokeStyle = opts.coat || '#334155';
+    ctx.lineWidth = 3 * s;
+    ctx.beginPath();
+    ctx.moveTo(x - 7.5 * s, torsoY + 2.5 * s);
+    ctx.lineTo(x - 9.5 * s - armSwing, torsoY + 11.5 * s);
+    ctx.moveTo(x + 7.5 * s, torsoY + 2.5 * s);
+    ctx.lineTo(x + 9.5 * s + armSwing, torsoY + 11.5 * s);
+    ctx.stroke();
+
+    // Hands
+    ctx.fillStyle = opts.skin || '#f1c29b';
+    ctx.beginPath();
+    ctx.arc(x - 9.5 * s - armSwing, torsoY + 12 * s, 1.8 * s, 0, Math.PI * 2);
+    ctx.arc(x + 9.5 * s + armSwing, torsoY + 12 * s, 1.8 * s, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Carrying tea/food tray
+    if (opts.carrying) {
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(x + 5 * s, torsoY + 7 * s, 10 * s, 2.2 * s);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(x + 8.5 * s, torsoY + 3.5 * s, 3 * s, 3.5 * s);
+    }
+
+    // Neck + Head
+    const headY = torsoY - 6.2 * s;
+    ctx.fillStyle = opts.skin || '#f1c29b';
+    ctx.fillRect(x - 2 * s, torsoY - 2 * s, 4 * s, 3 * s);
+    ctx.beginPath();
+    ctx.arc(x, headY, 6.4 * s, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Realistic Hair Cap
+    ctx.fillStyle = opts.hair || '#1c1917';
+    ctx.beginPath();
+    ctx.arc(x, headY - 1.5 * s, 6.5 * s, Math.PI * 0.95, Math.PI * 2.05);
+    ctx.fill();
+
+    // Eyes & optional Turkish Mustache
+    ctx.fillStyle = '#1c1917';
+    ctx.fillRect(x - 2.4 * s, headY - 0.5 * s, 1.3 * s, 1.4 * s);
+    ctx.fillRect(x + 1.2 * s, headY - 0.5 * s, 1.3 * s, 1.4 * s);
+    if (opts.mustache) {
+      ctx.fillStyle = opts.hair || '#292524';
+      ctx.fillRect(x - 2.6 * s, headY + 2.2 * s, 5.2 * s, 1.4 * s);
+    }
   }
 
   drawObject(obj, game) {
@@ -1010,44 +1227,27 @@ export class CafeRenderer {
   drawCustomer(c) {
     const ctx = this.ctx;
     const p = this.gridToScreen(c.gx, c.gy);
-    const bob = c.state === 'walking' || c.state === 'to_counter' || c.state === 'to_table' || c.state === 'leaving'
-      ? Math.abs(Math.sin(c.anim * 8)) * 3.5
-      : 0;
+    const walking = c.state !== 'eating';
     const x = p.x;
-    const y = p.y + this.tileH * 0.45 - bob;
+    const y = p.y + this.tileH * 0.52;
 
-    // Shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y + this.tileH * 0.55, 11, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Coat / Shirt body
-    ctx.fillStyle = c.color;
-    ctx.beginPath();
-    ctx.roundRect(x - 9, y - 22, 18, 22, 7);
-    ctx.fill();
-
-    // Collar detail
-    ctx.fillStyle = 'rgba(255,255,255,0.28)';
-    ctx.fillRect(x - 3, y - 22, 6, 5);
-
-    // Head
-    ctx.fillStyle = '#f5cfa0';
-    ctx.beginPath();
-    ctx.arc(x, y - 29, 8.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Hair cap
-    ctx.fillStyle = '#291d18';
-    ctx.beginPath();
-    ctx.arc(x, y - 31, 8.5, Math.PI, Math.PI * 2);
-    ctx.fill();
+    this.drawRealisticHuman(x, y, {
+      coat: c.color || '#334155',
+      pants: c.pants || '#1e293b',
+      skin: c.skin || '#f3cfb0',
+      hair: c.hair || '#291d18',
+      mustache: !!c.mustache,
+      phase: c.anim * 8,
+      walking,
+      seated: c.state === 'eating',
+      carrying: !!c.carrying && c.state === 'to_table',
+      scale: 0.96,
+    });
 
     if (c.hat) {
       ctx.font = '13px Segoe UI';
       ctx.textAlign = 'center';
-      ctx.fillText(c.hat, x, y - 40);
+      ctx.fillText(c.hat, x, y - 42);
     }
 
     if (c.state === 'eating') {
@@ -1075,42 +1275,34 @@ export class CafeRenderer {
     } else if (c.wantedIcon) {
       ctx.fillStyle = 'rgba(255,255,255,0.94)';
       ctx.beginPath();
-      ctx.roundRect(x - 14, y - 56, 28, 20, 7);
+      ctx.roundRect(x - 14, y - 58, 28, 20, 7);
       ctx.fill();
       ctx.font = '12px Segoe UI';
       ctx.textAlign = 'center';
-      ctx.fillText(c.wantedIcon, x, y - 42);
+      ctx.fillText(c.wantedIcon, x, y - 44);
     }
   }
 
   drawStaff(s) {
     const ctx = this.ctx;
     const p = this.gridToScreen(s.gx, s.gy);
-    const bob = Math.abs(Math.sin(s.anim * 9)) * 3;
     const x = p.x;
-    const y = p.y + this.tileH * 0.45 - bob;
+    const y = p.y + this.tileH * 0.52;
 
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y + this.tileH * 0.55, 11, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Uniform body + apron
-    ctx.fillStyle = s.role === 'waiter' ? '#1e293b' : '#ffffff';
-    ctx.beginPath();
-    ctx.roundRect(x - 9, y - 22, 18, 22, 6);
-    ctx.fill();
-    ctx.fillStyle = s.role === 'waiter' ? '#991b1b' : '#b45309';
-    ctx.fillRect(x - 7, y - 12, 14, 11);
-
-    ctx.fillStyle = '#fed7aa';
-    ctx.beginPath();
-    ctx.arc(x, y - 29, 8.5, 0, Math.PI * 2);
-    ctx.fill();
+    this.drawRealisticHuman(x, y, {
+      coat: s.role === 'waiter' ? '#1e293b' : '#f8fafc',
+      pants: '#0f172a',
+      skin: '#fed7aa',
+      hair: '#1c1917',
+      apronColor: s.role === 'waiter' ? '#991b1b' : '#b45309',
+      phase: s.anim * 9,
+      walking: true,
+      scale: 0.98,
+    });
 
     ctx.font = '14px Segoe UI';
     ctx.textAlign = 'center';
-    ctx.fillText(s.icon, x, y - 39);
+    ctx.fillText(s.icon, x, y - 42);
   }
 
   drawCat(cat, game) {
