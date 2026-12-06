@@ -282,46 +282,29 @@ export class CafeRenderer {
       ctx.fill();
     }
 
-    // Endless neighborhood ground extending infinitely past all screen edges
+    // Endless neighborhood ground below the horizon (leaves upper sky, stars & moon cleanly visible!)
     const INF = 28;
     this.drawQuad(
-      this.gridToScreen(-INF, -12),
-      this.gridToScreen(N + INF, -12),
+      this.gridToScreen(-INF, -4.5),
+      this.gridToScreen(N + INF, -4.5),
       this.gridToScreen(N + INF, N + INF),
       this.gridToScreen(-INF, N + INF),
       isSunny ? '#497343' : '#325236'
     );
 
-    // Orderly 2.5D Isometric Turkish Neighborhood Houses (Kadıköy / Balat style)
-    const isNight = !isSunny;
-    // Back-left street row (behind left wall of cafe)
-    this.drawIsoHouse(-3.8, -0.4, 2.2, 2.4, 3, {
-      left: '#c87d55', right: '#e09a72', roof: '#9a3412', awning: '#15803d',
-    }, 'FIRIN', isNight);
-    this.drawIsoHouse(-3.8, 2.6, 2.2, 2.4, 2, {
-      left: '#d4b88c', right: '#ead4b0', roof: '#b45309', awning: '#b91c1c',
-    }, 'BAKKAL', isNight);
-    this.drawIsoHouse(-3.8, 5.6, 2.2, 2.2, 2, {
-      left: '#7c9a8b', right: '#9bb8a9', roof: '#9a3412', awning: '#1d4ed8',
-    }, 'MANAV', isNight);
-
-    // Back-right street row (behind right wall of cafe)
-    this.drawIsoHouse(-0.4, -3.7, 2.4, 2.2, 3, {
-      left: '#c48f7b', right: '#dcab98', roof: '#7c2d12', awning: '#9f1239',
-    }, 'PASTANE', isNight);
-    this.drawIsoHouse(2.6, -3.7, 2.4, 2.2, 2, {
-      left: '#ccb693', right: '#e5d2b3', roof: '#9a3412', awning: '#0f766e',
-    }, 'KİTAPÇI', isNight);
-    this.drawIsoHouse(5.6, -3.7, 2.2, 2.2, 3, {
-      left: '#8da1b9', right: '#abc0d6', roof: '#7c2d12', awning: '#b45309',
-    }, 'BERBER', isNight);
-
-    // Endless Stone Sidewalks along both sides of the Main Boulevard & Cross Avenue
+    // Endless Stone Sidewalks strictly along both sides of the avenues (never covering the sky or houses!)
     this.drawQuad(
-      this.gridToScreen(-INF, -INF),
-      this.gridToScreen(N + 1.4, -INF),
+      this.gridToScreen(-INF, N),
+      this.gridToScreen(N + 1.4, N),
       this.gridToScreen(N + 1.4, N + 1.5),
       this.gridToScreen(-INF, N + 1.5),
+      '#9b9488'
+    );
+    this.drawQuad(
+      this.gridToScreen(N, -INF),
+      this.gridToScreen(N + 1.4, -INF),
+      this.gridToScreen(N + 1.4, N + 1.5),
+      this.gridToScreen(N, N + 1.5),
       '#9b9488'
     );
     // Far-side sidewalks across the intersection
@@ -376,6 +359,28 @@ export class CafeRenderer {
       this.gridToScreen(N + 1.4, N + INF),
       '#31363e'
     );
+
+    // Orderly 2.5D Isometric Turkish Neighborhood Houses standing cleanly ON the blocks!
+    const isNight = !isSunny;
+    this.drawIsoHouse(-3.8, -0.4, 2.2, 2.4, 3, {
+      left: '#c87d55', right: '#e09a72', roof: '#9a3412', awning: '#15803d',
+    }, 'FIRIN', isNight);
+    this.drawIsoHouse(-3.8, 2.6, 2.2, 2.4, 2, {
+      left: '#d4b88c', right: '#ead4b0', roof: '#b45309', awning: '#b91c1c',
+    }, 'BAKKAL', isNight);
+    this.drawIsoHouse(-3.8, 5.6, 2.2, 2.2, 2, {
+      left: '#7c9a8b', right: '#9bb8a9', roof: '#9a3412', awning: '#1d4ed8',
+    }, 'MANAV', isNight);
+
+    this.drawIsoHouse(-0.4, -3.7, 2.4, 2.2, 3, {
+      left: '#c48f7b', right: '#dcab98', roof: '#7c2d12', awning: '#9f1239',
+    }, 'PASTANE', isNight);
+    this.drawIsoHouse(2.6, -3.7, 2.4, 2.2, 2, {
+      left: '#ccb693', right: '#e5d2b3', roof: '#9a3412', awning: '#0f766e',
+    }, 'KİTAPÇI', isNight);
+    this.drawIsoHouse(5.6, -3.7, 2.2, 2.2, 3, {
+      left: '#8da1b9', right: '#abc0d6', roof: '#7c2d12', awning: '#b45309',
+    }, 'BERBER', isNight);
 
     // Endless Raised Curbstones
     this.drawQuad(
