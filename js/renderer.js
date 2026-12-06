@@ -1580,21 +1580,27 @@ export class CafeRenderer {
         ctx.fillText(`x${obj.portions}`, p.x + 22, cy - 16);
       }
     } else if (obj.type === 'game_table') {
-      // REALISTIC 4-PLAYER GREEN-FELT TURKISH OKEY TABLE!
-      // 2 back players seated behind the table (Ahmet Abi & Hasan Usta)
-      this.drawRealisticHuman(p.x - w * 0.28, cy + 8, {
+      // REALISTIC 4-LEGGED, 4-CHAIR GREEN-FELT TURKISH OKEY TABLE!
+      const tw = w * 0.92;
+      const th = h * 0.92;
+      // 2 back chairs + 2 back players seated on them
+      this.drawMiniChair(p.x - tw * 0.34, cy + 4, 'back');
+      this.drawMiniChair(p.x + tw * 0.34, cy + 4, 'back');
+      this.drawRealisticHuman(p.x - tw * 0.32, cy + 6, {
         coat: '#1e3a5f', skin: '#f1c29b', hair: '#1c1917', mustache: true, seated: true, scale: 0.72,
       });
-      this.drawRealisticHuman(p.x + w * 0.28, cy + 8, {
+      this.drawRealisticHuman(p.x + tw * 0.32, cy + 6, {
         coat: '#7c2d12', skin: '#e8b48a', hair: '#78716c', mustache: true, seated: true, scale: 0.72,
       });
 
-      // Mahogany wood table frame
-      this.drawIsoBox(p.x, cy, w * 0.92, h * 0.92, 17, '#5c2d0c', '#3d1c07', '#4d2309');
-      // Rich Billiard Green Felt playing surface
-      this.drawDiamond(p.x, cy - 15, w * 0.76, h * 0.76, '#15803d', '#14532d', 1.2);
+      // Floor shadow + 4 tapered mahogany table legs
+      this.drawTableLegs(p.x, cy, tw, th, 14, '#3d1c07');
 
-      // 4 Miniature Wooden Okey Racks + Ivory Tiles + 4 Ince Belli Tea Glasses!
+      // Thin beveled mahogany tabletop rim + billiard green felt
+      this.drawIsoBox(p.x, cy - 12, tw, th, 5, '#5c2d0c', '#3d1c07', '#4d2309');
+      this.drawDiamond(p.x, cy - 16, tw * 0.8, th * 0.8, '#15803d', '#14532d', 1.2);
+
+      // 4 Miniature Wooden Okey Racks + Ivory Tiles + 4 Ince Belli Tea Glasses
       ctx.fillStyle = '#d97706';
       ctx.fillRect(p.x - 11, cy - 6, 22, 2.5);
       ctx.fillRect(p.x - 11, cy + 4, 22, 2.5);
@@ -1602,7 +1608,6 @@ export class CafeRenderer {
       ctx.fillRect(p.x - 8, cy - 8, 3.5, 3.5);
       ctx.fillRect(p.x - 2, cy - 8, 3.5, 3.5);
       ctx.fillRect(p.x + 4, cy - 8, 3.5, 3.5);
-      // 4 red Turkish tea glasses on corners
       ctx.fillStyle = '#dc2626';
       for (const [tx, ty] of [[-14, -1], [14, -1], [-10, 6], [10, 6]]) {
         ctx.beginPath();
@@ -1610,11 +1615,13 @@ export class CafeRenderer {
         ctx.fill();
       }
 
-      // 2 front players seated in front of the table (Kemal Bey & Müdavim)
-      this.drawRealisticHuman(p.x - w * 0.26, cy + h * 0.78, {
+      // 2 front chairs + 2 front players seated cleanly on them
+      this.drawMiniChair(p.x - tw * 0.32, cy + th * 0.86, 'front');
+      this.drawMiniChair(p.x + tw * 0.32, cy + th * 0.86, 'front');
+      this.drawRealisticHuman(p.x - tw * 0.3, cy + th * 0.82, {
         coat: '#14532d', skin: '#f3cfa8', hair: '#3b2416', seated: true, scale: 0.72,
       });
-      this.drawRealisticHuman(p.x + w * 0.26, cy + h * 0.78, {
+      this.drawRealisticHuman(p.x + tw * 0.3, cy + th * 0.82, {
         coat: '#4c1d95', skin: '#f1c29b', hair: '#1c1917', mustache: true, seated: true, scale: 0.72,
       });
 
@@ -1637,39 +1644,56 @@ export class CafeRenderer {
         ctx.fillText('🎲 4\'LÜ OKEY', p.x, cy - 25.5);
       }
     } else if (obj.type === 'table') {
+      // REALISTIC 4-LEGGED CAFE TABLE WITH 4 CUSHIONED CHAIRS!
       const lux = obj.itemId === 'table_lux';
-      this.drawMiniChair(p.x - w * 0.36, cy + 3);
-      this.drawMiniChair(p.x + w * 0.36, cy + 3);
+      const tw = w * 0.82;
+      const th = h * 0.82;
+
+      // 2 back chairs
+      this.drawMiniChair(p.x - tw * 0.34, cy + 5, 'back');
+      this.drawMiniChair(p.x + tw * 0.34, cy + 5, 'back');
+
+      // Floor shadow + 4 realistic wooden/brass table legs
+      this.drawTableLegs(p.x, cy, tw, th, 13, lux ? '#64748b' : '#451a03');
+
+      // Thin beveled tabletop slab (real table silhouette, not a solid cube!)
       this.drawIsoBox(
         p.x,
-        cy,
-        w * 0.8,
-        h * 0.8,
-        16,
-        lux ? '#f8fafc' : '#b45309',
-        lux ? '#94a3b8' : '#78350f',
+        cy - 12,
+        tw,
+        th,
+        4.5,
+        lux ? '#f8fafc' : '#b86b35',
+        lux ? '#94a3b8' : '#7c4018',
         lux ? '#cbd5e1' : '#5c2d0c'
       );
-      // Tabletop highlight sheen + porcelain tea saucers
-      this.drawDiamond(p.x, cy - 15.5, w * 0.66, h * 0.66, 'rgba(255,255,255,0.12)');
+      // Wood-grain / marble tabletop highlight sheen
+      this.drawDiamond(p.x, cy - 16, tw * 0.72, th * 0.72, 'rgba(255,255,255,0.14)');
+
+      // Porcelain saucers + ince belli Turkish tea glasses on top
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.ellipse(p.x - 7, cy - 2, 4.5, 2.5, 0, 0, Math.PI * 2);
-      ctx.ellipse(p.x + 7, cy + 2, 4.5, 2.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(p.x - 7, cy - 2, 4.2, 2.3, 0, 0, Math.PI * 2);
+      ctx.ellipse(p.x + 7, cy + 2, 4.2, 2.3, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#dc2626';
       ctx.beginPath();
-      ctx.arc(p.x - 7, cy - 3.5, 2, 0, Math.PI * 2);
-      ctx.arc(p.x + 7, cy + 0.5, 2, 0, Math.PI * 2);
+      ctx.arc(p.x - 7, cy - 3.5, 1.9, 0, Math.PI * 2);
+      ctx.arc(p.x + 7, cy + 0.5, 1.9, 0, Math.PI * 2);
       ctx.fill();
+
+      // 2 front chairs (completing 4 chairs per table!)
+      this.drawMiniChair(p.x - tw * 0.34, cy + th * 0.88, 'front');
+      this.drawMiniChair(p.x + tw * 0.34, cy + th * 0.88, 'front');
+
       if (obj.dirty) {
         ctx.font = '18px Segoe UI';
         ctx.textAlign = 'center';
         ctx.fillText('🧹', p.x, cy - 12);
       } else if (obj.occupiedBy) {
-        ctx.font = '15px Segoe UI';
+        ctx.font = '14px Segoe UI';
         ctx.textAlign = 'center';
-        ctx.fillText('🫖', p.x, cy - 6);
+        ctx.fillText('🫖', p.x, cy - 7);
       }
     } else if (obj.itemId === 'decor_plant') {
       // Rich Botanical Monstera in Terracotta Pot
@@ -1739,14 +1763,61 @@ export class CafeRenderer {
     }
   }
 
-  drawMiniChair(x, y) {
+  drawTableLegs(cx, cy, w, h, legH, legCol) {
     const ctx = this.ctx;
-    ctx.fillStyle = '#451a03';
+    // Soft shadow under table
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
     ctx.beginPath();
-    ctx.roundRect(x - 5, y - 8, 10, 11, 3);
+    ctx.ellipse(cx, cy + h * 0.54, w * 0.44, h * 0.42, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#92400e';
-    ctx.fillRect(x - 4, y - 14, 8, 6);
+
+    // 4 tapered wooden/metal table legs
+    const legs = [
+      { x: cx, y: cy + h * 0.12 },
+      { x: cx - w * 0.38, y: cy + h * 0.5 },
+      { x: cx + w * 0.38, y: cy + h * 0.5 },
+      { x: cx, y: cy + h * 0.86 },
+    ];
+    ctx.strokeStyle = legCol;
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const lg of legs) {
+      ctx.moveTo(lg.x, lg.y);
+      ctx.lineTo(lg.x, lg.y - legH);
+    }
+    ctx.stroke();
+  }
+
+  drawMiniChair(x, y, side = 'back') {
+    const ctx = this.ctx;
+    // Chair legs
+    ctx.strokeStyle = '#3b1d0a';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(x - 4.5, y + 3);
+    ctx.lineTo(x - 4.5, y - 5);
+    ctx.moveTo(x + 4.5, y + 3);
+    ctx.lineTo(x + 4.5, y - 5);
+    ctx.stroke();
+
+    // Wooden seat + burgundy cushion pad
+    ctx.fillStyle = '#6b3719';
+    ctx.beginPath();
+    ctx.roundRect(x - 6, y - 7, 12, 5, 2);
+    ctx.fill();
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(x - 4.5, y - 6.5, 9, 3);
+
+    // Slatted wooden backrest (drawn higher on back chairs, subtle low rim on front chairs)
+    if (side === 'back') {
+      ctx.fillStyle = '#5c2d0c';
+      ctx.fillRect(x - 5.5, y - 15, 1.8, 9);
+      ctx.fillRect(x + 3.7, y - 15, 1.8, 9);
+      ctx.fillStyle = '#7c4018';
+      ctx.fillRect(x - 5.5, y - 15, 11, 3.2);
+      ctx.fillRect(x - 5, y - 11, 10, 2);
+    }
   }
 
   drawStationOverlay(obj, x, y, game) {
@@ -1870,43 +1941,119 @@ export class CafeRenderer {
   drawCat(cat, game) {
     const ctx = this.ctx;
     const p = this.gridToScreen(cat.gx, cat.gy);
-    const bob = cat.wait <= 0 ? Math.abs(Math.sin(cat.anim * 10)) * 2.5 : 0;
+    const walking = cat.wait <= 0;
+    const stride = walking ? Math.sin(cat.anim * 11) : 0;
+    const bob = walking ? Math.abs(stride) * 1.8 : 0;
     const x = p.x;
     const y = p.y + this.tileH * 0.5 - bob;
+    const dir = cat.facing || 1;
 
-    // Shadow
+    ctx.save();
+    ctx.translate(x, y);
+    // Soft ground shadow
     ctx.fillStyle = 'rgba(0,0,0,0.24)';
     ctx.beginPath();
-    ctx.ellipse(p.x, p.y + this.tileH * 0.54, 9, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 3 + bob, 11, 4.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Animated wagging tail
+    if (dir < 0) ctx.scale(-1, 1);
+
+    // Gracefully curved striped tabby tail
     ctx.strokeStyle = '#ea580c';
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(x - 8, y - 4);
-    ctx.quadraticCurveTo(x - 14, y - 12 + Math.sin(game.time * 6) * 3, x - 11, y - 16);
+    ctx.moveTo(-8, -5);
+    ctx.bezierCurveTo(-15, -8, -16, -16 + Math.sin(game.time * 5) * 2.5, -10, -18);
     ctx.stroke();
 
-    // Ginger tabby body
+    // 4 Animated Paws (ginger legs + white socks!)
+    const pawSwing = stride * 3.2;
+    ctx.strokeStyle = '#ea580c';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    // Back legs
+    ctx.moveTo(-5, -3);
+    ctx.lineTo(-6 - pawSwing, 2);
+    ctx.moveTo(-2, -3);
+    ctx.lineTo(-2 + pawSwing, 2);
+    // Front legs
+    ctx.moveTo(4, -3);
+    ctx.lineTo(4 + pawSwing, 2);
+    ctx.moveTo(7, -3);
+    ctx.lineTo(8 - pawSwing, 2);
+    ctx.stroke();
+    // Cute white paw tips
+    ctx.fillStyle = '#fff7ed';
+    for (const px of [-6 - pawSwing, -2 + pawSwing, 4 + pawSwing, 8 - pawSwing]) {
+      ctx.beginPath();
+      ctx.arc(px, 2.2, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Tabby Body + Cream Belly Patch
     ctx.fillStyle = '#f97316';
     ctx.beginPath();
-    ctx.ellipse(x, y - 5, 9, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -6, 10, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffedd5';
+    ctx.beginPath();
+    ctx.ellipse(2, -3.5, 6, 2.6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Head & pointy ears
+    // Dark orange Tekir tabby stripes on back
+    ctx.strokeStyle = '#9a3412';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-4, -11);
+    ctx.lineTo(-4, -6.5);
+    ctx.moveTo(0, -11.5);
+    ctx.lineTo(0, -6.5);
+    ctx.moveTo(4, -11);
+    ctx.lineTo(4, -6.5);
+    ctx.stroke();
+
+    // Proportional Head + Pointy Ears with Pink Inner Ears
     ctx.fillStyle = '#fb923c';
     ctx.beginPath();
-    ctx.arc(x + 7, y - 10, 5.5, 0, Math.PI * 2);
+    ctx.arc(9, -11, 5.4, 0, Math.PI * 2);
     ctx.fill();
+    // Outer ears
     ctx.beginPath();
-    ctx.moveTo(x + 3, y - 14);
-    ctx.lineTo(x + 5, y - 19);
-    ctx.lineTo(x + 7, y - 15);
-    ctx.moveTo(x + 8, y - 15);
-    ctx.lineTo(x + 11, y - 19);
-    ctx.lineTo(x + 12, y - 13);
+    ctx.moveTo(5.5, -14.5);
+    ctx.lineTo(6.5, -20);
+    ctx.lineTo(9.2, -16);
+    ctx.moveTo(9.5, -16);
+    ctx.lineTo(12.2, -20);
+    ctx.lineTo(13, -14);
     ctx.fill();
+    // Pink inner ears
+    ctx.fillStyle = '#fda4af';
+    ctx.beginPath();
+    ctx.moveTo(6.5, -15.5);
+    ctx.lineTo(7, -18.5);
+    ctx.lineTo(8.5, -16);
+    ctx.moveTo(10.3, -16);
+    ctx.lineTo(11.8, -18.5);
+    ctx.lineTo(12.3, -15);
+    ctx.fill();
+
+    // Bright Green Cat Eyes + Tiny Pink Nose + Delicate White Whiskers
+    ctx.fillStyle = '#16a34a';
+    ctx.fillRect(8, -12.3, 1.8, 1.8);
+    ctx.fillRect(11.2, -12.3, 1.8, 1.8);
+    ctx.fillStyle = '#fb7185';
+    ctx.fillRect(10.1, -10.2, 1.4, 1.2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(12.5, -10);
+    ctx.lineTo(16, -10.8);
+    ctx.moveTo(12.5, -9.2);
+    ctx.lineTo(16, -8.8);
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   drawRain(game) {

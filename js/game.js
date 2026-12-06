@@ -807,6 +807,7 @@ export class OzCafeGame {
       this.cat.wait -= dt;
     } else {
       const arrived = this._moveToward(this.cat, this.cat.tx, this.cat.ty, 1.15, dt);
+      this.cat.facing = this.cat.tx >= this.cat.gx ? 1 : -1;
       if (arrived) {
         this.cat.wait = 2.0 + Math.random() * 2.5;
         this.cat.tx = 1.2 + Math.random() * (N - 2.6);
@@ -947,6 +948,15 @@ export class OzCafeGame {
     const cid = 'c_' + this._nextCustId++;
     table.occupiedBy = cid;
 
+    // Pick one of the 4 chair seats around the table so customer sits ON a chair, not on the table!
+    const seatSlots = [
+      { dx: -0.34, dy: 0.22 }, // front-left chair
+      { dx: 0.34, dy: 0.22 },  // front-right chair
+      { dx: -0.34, dy: -0.18 }, // back-left chair
+      { dx: 0.34, dy: -0.18 },  // back-right chair
+    ];
+    const seat = seatSlots[Math.floor(Math.random() * 2)]; // front-facing chairs look super natural
+
     this.customers.push({
       id: cid,
       archetype,
@@ -956,8 +966,10 @@ export class OzCafeGame {
       hair: hairs[Math.floor(Math.random() * hairs.length)],
       mustache: Math.random() < 0.32,
       hat: archetype.hat,
-      gx: startSeated ? table.gx : N - 0.6,
-      gy: startSeated ? table.gy + 0.35 : N + 0.55,
+      seatDx: seat.dx,
+      seatDy: seat.dy,
+      gx: startSeated ? table.gx + seat.dx : N - 0.6,
+      gy: startSeated ? table.gy + seat.dy : N + 0.55,
       state: startSeated ? 'eating' : counter && rec ? 'to_counter' : 'to_table',
       counterId: counter ? counter.id : null,
       tableId: table.id,
@@ -1014,7 +1026,13 @@ export class OzCafeGame {
           c.state = 'leaving';
           continue;
         }
-        const arrived = this._moveToward(c, table.gx, table.gy + 0.35, 2.3, dt);
+        const arrived = this._moveToward(
+          c,
+          table.gx + (c.seatDx || -0.34),
+          table.gy + (c.seatDy || 0.22),
+          2.3,
+          dt
+        );
         if (arrived) {
           c.state = 'eating';
           c.wantedIcon = null;
