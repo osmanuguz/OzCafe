@@ -1,15 +1,20 @@
 import { sfx } from './audio.js';
 import { SONGS, jukebox } from './music.js';
 import {
+  ACHIEVEMENTS,
   CAFE_RANKS,
+  CAFE_THEMES,
+  CUSTOMER_CHATTER,
   CUSTOMER_TYPES,
   EXPANSIONS,
   QUEST_TEMPLATES,
   RECIPES,
   SHOP_ITEMS,
   STAFF_CATALOG,
+  WHEEL_REWARDS,
   getRecipeById,
   getShopItemById,
+  getThemeById,
   xpForLevel,
 } from './data.js';
 
@@ -26,10 +31,17 @@ export class OzCafeGame {
     this.time = 0;
     this.speed = 1;
     this.partyTimer = 0;
+    this.matchDayTimer = 0;
+    this.matchDayCooldown = 0;
+    this.matchScore = { home: 2, away: 1 };
+    this.weather = 'evening'; // 'sunny' | 'evening' | 'rain'
+    this.weatherTimer = 50;
     this.spawnCooldown = 1.2;
     this.autoSaveTimer = 0;
     this.songRequestTimer = 9;
     this.pendingSongRequest = null;
+
+    this.cat = { gx: 2.5, gy: 4.2, tx: 4.0, ty: 4.8, anim: 0, wait: 1.5, petCooldown: 0 };
 
     this.placingItemId = null;
     this.hoverTile = null;
@@ -65,8 +77,28 @@ export class OzCafeGame {
       xp: 0,
       hype: 20,
       gridSize: 8,
-      stats: { cooked: 0, served: 0, cleaned: 0, placed: 0, parties: 0, cateringDone: 0 },
+      stats: {
+        cooked: 0,
+        served: 0,
+        cleaned: 0,
+        placed: 0,
+        parties: 0,
+        cateringDone: 0,
+        gamesWon: 0,
+        catPets: 0,
+        songsAccepted: 0,
+        veresiyePaid: 0,
+        derbies: 0,
+      },
       claimedQuests: [],
+      claimedAchievements: [],
+      themeId: 'kiraathane',
+      unlockedThemes: ['kiraathane'],
+      veresiyeList: [
+        { id: 'v_init', name: 'Kemal Amca', amount: 45, readyAt: Date.now() + 8000 },
+      ],
+      lastWheelSpin: 0,
+      trophies: 0,
       staff: { waiter: 0, barista: 0, chef: 0 },
       cateringOrder: null,
       lastSavedAt: Date.now(),
@@ -102,6 +134,139 @@ export class OzCafeGame {
     return 1 + (this.state.staff.chef || 0) * 0.14;
   }
 
+  get currentTheme() {
+    return getThemeById(this.state.themeId);
+  }
+
+  get hasTV() {
+    return this.state.objects.some((o) => o.itemId === 'decor_tv');
+  }
+
+  cycleWeather(manual = true) {
+    const order = ['sunny', 'evening', 'rain'];
+    const next = order[(order.indexOf(this.weather) + 1) % order.length];
+    this.weather = next;
+    this.weatherTimer = 55;
+    if (manual) {
+      const labels = {
+        sunny: '☀️ Güneşli Sabah! Cadde ışıl ışıl.',
+        evening: '🌆 İstanbul Akşamı! Sokak lambaları yandı.',
+        rain: '🌧️ Yağmur Başladı! Sıcak çay ve içecek satışları +%50!',
+      };
+      sfx.pop();
+      this.onToast(labels[next]);
+      this.onUIUpdate();
+    }
+  }
+
+  triggerMatchDay() {
+    if (!this.hasTV) {
+      this.onToast('📺 Önce Mağaza\'dan "Dev Ekran Kıraathane TV" alıp yerleştirmelisin!');
+      return;
+    }
+    if (this.matchDayTimer > 0) return;
+    if (this.matchDayCooldown > 0) {
+      this.onToast(`📺 Sonraki Derbi Maçı için ${Math.ceil(this.matchDayCooldown)} sn kaldı!`);
+      return;
+    }
+    this.matchDayTimer = 25;
+    this.matchDayCooldown = 75;
+    this.matchScore = { home: 1 + Math.floor(Math.random() * 3), away: Math.floor(Math.random() * 3) };
+    this.state.stats.derbies = (this.state.stats.derbies || 0) + 1;
+    sfx.party();
+    this.spawnConfetti();
+    this.onToast('📺⚽ DERBİ GÜNÜ BAŞLADI! 25 saniye boyunca 2x bahşiş ve taraftar akını!');
+    this.save();
+    this.onUIUpdate();
+  }
+
+  buyOrSelectTheme(themeId) {
+    const theme = getThemeById(themeId);
+    if (!theme) return;
+    if (!Array.isArray(this.state.unlockedThemes)) this.state.unlockedThemes = ['kiraathane'];
+    if (this.state.unlockedThemes.includes(theme.id)) {
+      this.state.themeId = theme.id;
+      sfx.pop();
+      this.save();
+      this.onUIUpdate();
+      this.onToast(`🎨 Tema değiştirildi: ${theme.name}`);
+      return;
+    }
+    if (this.state.coins < theme.price) {
+      this.onToast(`Bu tema için ${theme.price} 🪙 gerekli!`);
+      return;
+    }
+    this.state.coins -= theme.price;
+    this.state.unlockedThemes.push(theme.id);
+    this.state.themeId = theme.id;
+    sfx.levelUp();
+    this.save();
+    this.onUIUpdate();
+    this.onToast(`🎨 Yeni tema açıldı: ${theme.name}!`);
+  }
+
+  collectVeresiye(id) {
+    if (!Array.isArray(this.state.veresiyeList)) return;
+    const idx = this.state.veresiyeList.findIndex((v) => v.id === id);
+    if (idx === -1) return;
+    const entry = this.state.veresiyeList[idx];
+    if (Date.now() < entry.readyAt) {
+      const left = Math.ceil((entry.readyAt - Date.now()) / 1000);
+      this.onToast(`${entry.name} hesabını ${left} sn sonra ödeyecek!`);
+      return;
+    }
+    const payout = Math.round(entry.amount * 1.4);
+    this.state.veresiyeList.splice(idx, 1);
+    this.state.coins += payout;
+    this.state.stats.veresiyePaid = (this.state.stats.veresiyePaid || 0) + 1;
+    this.addXp(18);
+    sfx.coin();
+    this.save();
+    this.onUIUpdate();
+    this.onToast(`📓 ${entry.name} veresiyeyi bahşişiyle ödedi: +${payout} 🪙!`);
+  }
+
+  canSpinWheel() {
+    const cooldownMs = 120000; // 2 minutes between free spins
+    return Date.now() - (this.state.lastWheelSpin || 0) >= cooldownMs;
+  }
+
+  getWheelCooldownSec() {
+    const left = 120000 - (Date.now() - (this.state.lastWheelSpin || 0));
+    return Math.max(0, Math.ceil(left / 1000));
+  }
+
+  spinWheel() {
+    if (!this.canSpinWheel()) return null;
+    this.state.lastWheelSpin = Date.now();
+    const reward = WHEEL_REWARDS[Math.floor(Math.random() * WHEEL_REWARDS.length)];
+    if (reward.type === 'coins') this.state.coins += reward.amount;
+    else if (reward.type === 'gems') this.state.gems += reward.amount;
+    else if (reward.type === 'hype') this.state.hype = Math.min(100, this.state.hype + reward.amount);
+    else if (reward.type === 'xp') this.addXp(reward.amount);
+    sfx.party();
+    this.spawnConfetti();
+    this.save();
+    this.onUIUpdate();
+    this.onToast(`🎡 Çarkıfelek Ödülü: ${reward.label}!`);
+    return reward;
+  }
+
+  claimAchievement(achId) {
+    const a = ACHIEVEMENTS.find((x) => x.id === achId);
+    if (!a) return;
+    if (!Array.isArray(this.state.claimedAchievements)) this.state.claimedAchievements = [];
+    if (this.state.claimedAchievements.includes(achId)) return;
+    if ((this.state.stats[a.metric] || 0) < a.target) return;
+    this.state.claimedAchievements.push(achId);
+    this.state.coins += a.rewardCoins;
+    this.state.gems += a.rewardGems;
+    sfx.levelUp();
+    this.save();
+    this.onUIUpdate();
+    this.onToast(`🏅 Başarım Rozeti: "${a.title}" (+${a.rewardCoins} 🪙, +${a.rewardGems} 💎)`);
+  }
+
   save(manual = false) {
     this.state.lastSavedAt = Date.now();
     try {
@@ -118,7 +283,11 @@ export class OzCafeGame {
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.objects)) return;
-      this.state = { ...this._createDefaultState(), ...parsed };
+      this.state = {
+        ...this._createDefaultState(),
+        ...parsed,
+        stats: { ...this._createDefaultState().stats, ...(parsed.stats || {}) },
+      };
       // Clear transient occupancy so reloaded tables are usable
       for (const o of this.state.objects) {
         if (o.type === 'table' || o.type === 'game_table') o.occupiedBy = null;
@@ -258,6 +427,24 @@ export class OzCafeGame {
     const N = this.state.gridSize;
     if (gx < 0 || gy < 0 || gx >= N || gy >= N) return;
 
+    // Check if player clicked the Cafe Cat (Tekir)
+    const catPos = this.renderer.gridToScreen(this.cat.gx, this.cat.gy);
+    if (Math.hypot(sx - catPos.x, sy - (catPos.y + 8)) < 26 && !this.placingItemId) {
+      if (this.cat.petCooldown <= 0) {
+        this.cat.petCooldown = 3.5;
+        this.state.coins += 12;
+        this.state.hype = Math.min(100, this.state.hype + 8);
+        this.state.stats.catPets = (this.state.stats.catPets || 0) + 1;
+        this.addXp(6, catPos.x, catPos.y - 18);
+        this.spawnFloat('🐱 Mırrr! +12 🪙', catPos.x, catPos.y - 32, '#fde047');
+        sfx.pop();
+        this.onUIUpdate();
+      } else {
+        this.spawnFloat('🐱 Mırrr ♥', catPos.x, catPos.y - 24, '#f9a8d4');
+      }
+      return;
+    }
+
     // Placement mode
     if (this.placingItemId) {
       if (!this.canPlaceAt(gx, gy)) {
@@ -391,6 +578,7 @@ export class OzCafeGame {
     jukebox.playSong(req.song.id);
     this.state.coins += req.rewardCoins;
     this.state.hype = Math.min(100, this.state.hype + req.rewardHype);
+    this.state.stats.songsAccepted = (this.state.stats.songsAccepted || 0) + 1;
     this.pendingSongRequest = null;
     sfx.coin();
     this.onToast(`🎵 "${req.song.title}" çalıyor! +${req.rewardCoins} 🪙 ve +%${req.rewardHype} Hype`);
@@ -402,14 +590,31 @@ export class OzCafeGame {
     this.onUIUpdate();
   }
 
-  awardMiniGameWin(gameName, coins, xp) {
-    this.state.coins += coins;
+  placeMiniGameBet(bet) {
+    if (bet <= 0) return true;
+    if (this.state.coins < bet) {
+      this.onToast(`Turnuva bahsi için ${bet} 🪙 gerekli!`);
+      return false;
+    }
+    this.state.coins -= bet;
+    this.onUIUpdate();
+    return true;
+  }
+
+  awardMiniGameWin(gameName, coins, xp, bet = 0) {
+    const totalCoins = coins + bet * 2;
+    this.state.coins += totalCoins;
+    this.state.stats.gamesWon = (this.state.stats.gamesWon || 0) + 1;
+    if (bet > 0) this.state.trophies = (this.state.trophies || 0) + 1;
     this.addXp(xp);
     this.state.hype = Math.min(100, this.state.hype + 18);
     sfx.levelUp();
+    this.spawnConfetti();
     this.save();
     this.onUIUpdate();
-    this.onToast(`🏆 ${gameName} kazandın! +${coins} 🪙 ve +${xp} XP!`);
+    this.onToast(
+      `🏆 ${gameName} kazandın! +${totalCoins} 🪙, +${xp} XP${bet > 0 ? ' ve +1 Turnuva Kupası!' : ''}`
+    );
   }
 
   triggerParty() {
@@ -549,6 +754,34 @@ export class OzCafeGame {
       if (Math.random() < dt * 8) this.spawnConfetti();
     }
 
+    // Match Day (Derbi Günü) timer & cooldown
+    if (this.matchDayTimer > 0) {
+      this.matchDayTimer = Math.max(0, this.matchDayTimer - dt);
+    }
+    if (this.matchDayCooldown > 0) {
+      this.matchDayCooldown = Math.max(0, this.matchDayCooldown - rawDt);
+    }
+
+    // Dynamic Weather / Day-Night cycle
+    this.weatherTimer -= rawDt;
+    if (this.weatherTimer <= 0) {
+      this.cycleWeather(false);
+    }
+
+    // Cafe Cat (Tekir) cozy roaming
+    const N = this.state.gridSize;
+    if (this.cat.petCooldown > 0) this.cat.petCooldown = Math.max(0, this.cat.petCooldown - rawDt);
+    if (this.cat.wait > 0) {
+      this.cat.wait -= dt;
+    } else {
+      const arrived = this._moveToward(this.cat, this.cat.tx, this.cat.ty, 1.15, dt);
+      if (arrived) {
+        this.cat.wait = 2.0 + Math.random() * 2.5;
+        this.cat.tx = 1.2 + Math.random() * (N - 2.6);
+        this.cat.ty = 2.5 + Math.random() * (N - 3.6);
+      }
+    }
+
     // Update cooking stations
     for (const obj of this.state.objects) {
       if ((obj.type === 'stove' || obj.type === 'espresso') && obj.cooking) {
@@ -567,11 +800,15 @@ export class OzCafeGame {
     }
 
     // Spawn customers
-    const maxCust = Math.min(12, 3 + Math.floor(this.popularity / 12) + (this.partyTimer > 0 ? 4 : 0));
+    const maxCust = Math.min(
+      14,
+      3 + Math.floor(this.popularity / 12) + (this.partyTimer > 0 ? 4 : 0) + (this.matchDayTimer > 0 ? 4 : 0)
+    );
     this.spawnCooldown -= dt;
     if (this.spawnCooldown <= 0 && this.customers.length < maxCust) {
       this._trySpawnCustomer();
-      this.spawnCooldown = this.partyTimer > 0 ? 1.1 : Math.max(1.6, 4.2 - this.popularity * 0.03);
+      this.spawnCooldown =
+        this.partyTimer > 0 || this.matchDayTimer > 0 ? 1.0 : Math.max(1.6, 4.2 - this.popularity * 0.03);
     }
 
     // Update customers
@@ -725,30 +962,56 @@ export class OzCafeGame {
         if (arrived) {
           c.state = 'eating';
           c.wantedIcon = null;
+          if (Math.random() < 0.45) {
+            c.chatter = CUSTOMER_CHATTER[Math.floor(Math.random() * CUSTOMER_CHATTER.length)];
+            c.chatterTimer = 3.2;
+          }
         }
       } else if (c.state === 'eating') {
+        if (c.chatterTimer > 0) {
+          c.chatterTimer -= dt;
+          if (c.chatterTimer <= 0) c.chatter = null;
+        }
         c.eatElapsed += dt;
         if (c.eatElapsed >= c.eatDuration) {
           const rec = getRecipeById(c.recipeId);
           const tblDef = table ? getShopItemById(table.itemId) : null;
           const partyMult = this.partyTimer > 0 ? 2.0 : 1.0;
+          const derbyMult = this.matchDayTimer > 0 ? 2.0 : 1.0;
+          const rainHotMult = this.weather === 'rain' && rec?.hot ? 1.5 : 1.0;
           const waiterBonus = 1 + (this.state.staff.waiter || 0) * 0.08;
           const luxBonus = 1 + (tblDef?.tipBonus || 0);
           const payout = Math.round(
-            (rec?.price || 25) * c.archetype.tipMult * partyMult * waiterBonus * luxBonus
+            (rec?.price || 25) * c.archetype.tipMult * partyMult * derbyMult * rainHotMult * waiterBonus * luxBonus
           );
           const xpGain = Math.round(8 * c.archetype.xpMult);
 
-          this.state.coins += payout;
+          if (!Array.isArray(this.state.veresiyeList)) this.state.veresiyeList = [];
+          if (this.state.veresiyeList.length < 4 && Math.random() < 0.16) {
+            const vNames = ['Mahmut Abi', 'Selma Teyze', 'Fikret Usta', 'Derya', 'Orhan Bey'];
+            const vName = vNames[Math.floor(Math.random() * vNames.length)];
+            this.state.veresiyeList.push({
+              id: 'v_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+              name: vName,
+              amount: payout,
+              readyAt: Date.now() + 18000,
+            });
+            const pv = this.renderer.gridToScreen(c.gx, c.gy);
+            this.spawnFloat(`📓 Veresiye (${payout} 🪙)`, pv.x, pv.y - 24, '#93c5fd');
+          } else {
+            this.state.coins += payout;
+            const p = this.renderer.gridToScreen(c.gx, c.gy);
+            this.spawnFloat(`+${payout} 🪙`, p.x, p.y - 24, '#fde047');
+            sfx.coin();
+          }
+
           this.state.stats.served += 1;
           if (this.partyTimer <= 0) {
             this.state.hype = Math.min(100, this.state.hype + c.archetype.hype);
           }
 
           const p = this.renderer.gridToScreen(c.gx, c.gy);
-          this.spawnFloat(`+${payout} 🪙`, p.x, p.y - 24, '#fde047');
           this.addXp(xpGain, p.x, p.y - 38);
-          sfx.coin();
 
           if (c.archetype.id === 'influencer' && this.partyTimer <= 0) {
             this.onToast('📸 Fenomen kafeni paylaştı! +35% Parti Hype!');
