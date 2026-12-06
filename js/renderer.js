@@ -230,21 +230,21 @@ export class CafeRenderer {
     ctx.strokeStyle = '#3b2215';
     ctx.stroke();
 
-    // Neon OzCafe sign on right wall
-    const signPos = this.gridToScreen(Math.floor(N * 0.45), 0);
+    // Neon OzCafe sign high on the right back wall (clear of kitchen station labels)
+    const signPos = this.gridToScreen(Math.floor(N * 0.68), 0);
     ctx.save();
     ctx.fillStyle = '#23140e';
     ctx.strokeStyle = game.partyTimer > 0 ? '#ec4899' : '#f5b942';
     ctx.lineWidth = 2.5;
-    const sw = 104, sh = 30;
+    const sw = 108, sh = 30;
     ctx.beginPath();
-    ctx.roundRect(signPos.x - sw * 0.5, signPos.y - wallH * 0.72, sw, sh, 8);
+    ctx.roundRect(signPos.x - sw * 0.5, signPos.y - wallH * 0.92, sw, sh, 8);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#fde047';
     ctx.font = '900 13px Segoe UI';
     ctx.textAlign = 'center';
-    ctx.fillText('☕ OzCafe', signPos.x, signPos.y - wallH * 0.72 + 20);
+    ctx.fillText('☕ OzCafe', signPos.x, signPos.y - wallH * 0.92 + 20);
     ctx.restore();
   }
 
