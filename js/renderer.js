@@ -130,8 +130,8 @@ export class CafeRenderer {
     // 3. Realistic Turkish Kıraathane Walls, Windows, Framed Art & Sign
     this.drawWalls(N, game);
 
-    // 4. Floor Tiles (Kitchen Checkered + Warm Walnut Parquet)
-    this.drawFloor(N);
+    // 4. Floor Tiles (Theme-Aware Kitchen + Salon Parquet)
+    this.drawFloor(N, game);
 
     // 5. Placement Highlight
     if (game.placingItemId && game.hoverTile) {
@@ -162,11 +162,15 @@ export class CafeRenderer {
     for (const s of game.staffAgents) {
       drawList.push({ depth: s.gx + s.gy + 0.2, kind: 'staff', data: s });
     }
+    if (game.cat) {
+      drawList.push({ depth: game.cat.gx + game.cat.gy + 0.18, kind: 'cat', data: game.cat });
+    }
     drawList.sort((a, b) => a.depth - b.depth);
 
     for (const entry of drawList) {
       if (entry.kind === 'obj') this.drawObject(entry.data, game);
       else if (entry.kind === 'customer') this.drawCustomer(entry.data);
+      else if (entry.kind === 'cat') this.drawCat(entry.data, game);
       else this.drawStaff(entry.data);
     }
 
@@ -174,6 +178,7 @@ export class CafeRenderer {
     this.drawFrontAwning(N);
     this.drawStreetActors(N, game);
     this.drawWarmCeilingLights(N, game);
+    if (game.weather === 'rain') this.drawRain(game);
 
     // 8. Party Mode Disco Glow
     if (game.partyTimer > 0) {
@@ -212,15 +217,40 @@ export class CafeRenderer {
 
   drawStreetBackdrop(N, game) {
     const ctx = this.ctx;
+    const isSunny = game.weather === 'sunny';
+    const isRain = game.weather === 'rain';
 
-    // Warm golden-dusk neighborhood sky & park grass base
+    // Dynamic Sky & Neighborhood Backdrop (Sunny / Evening / Rain)
     const sky = ctx.createLinearGradient(0, 0, 0, this.h);
-    sky.addColorStop(0, '#2a3c54');
-    sky.addColorStop(0.28, '#53475c');
-    sky.addColorStop(0.55, '#3b5740');
-    sky.addColorStop(1, '#263a2a');
+    if (isSunny) {
+      sky.addColorStop(0, '#38bdf8');
+      sky.addColorStop(0.32, '#93c5fd');
+      sky.addColorStop(0.55, '#4d7c47');
+      sky.addColorStop(1, '#365e33');
+    } else if (isRain) {
+      sky.addColorStop(0, '#1e293b');
+      sky.addColorStop(0.32, '#334155');
+      sky.addColorStop(0.55, '#2b4436');
+      sky.addColorStop(1, '#1d2f26');
+    } else {
+      sky.addColorStop(0, '#2a3c54');
+      sky.addColorStop(0.28, '#53475c');
+      sky.addColorStop(0.55, '#3b5740');
+      sky.addColorStop(1, '#263a2a');
+    }
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, this.w, this.h);
+
+    // Sun glow in sunny mode
+    if (isSunny) {
+      const sunGrad = ctx.createRadialGradient(this.w * 0.14, 52, 8, this.w * 0.14, 52, 76);
+      sunGrad.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+      sunGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.arc(this.w * 0.14, 52, 76, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Distant Istanbul neighborhood buildings along the horizon
     const skylineY = Math.max(48, this.originY - this.tileH * 1.6);
@@ -385,8 +415,9 @@ export class CafeRenderer {
     );
   }
 
-  drawFloor(N) {
+  drawFloor(N, game) {
     const ctx = this.ctx;
+    const th = game.currentTheme;
     for (let gy = 0; gy < N; gy++) {
       for (let gx = 0; gx < N; gx++) {
         const p = this.gridToScreen(gx, gy);
@@ -394,10 +425,9 @@ export class CafeRenderer {
         const even = (gx + gy) % 2 === 0;
         let col;
         if (isKitchen) {
-          col = even ? '#e9dfd1' : '#d5c3ad';
+          col = even ? th.kitchenA : th.kitchenB;
         } else {
-          // Warm walnut parquet shades
-          col = even ? '#9b673c' : '#8a5931';
+          col = even ? th.floorA : th.floorB;
         }
 
         // Entrance Turkish Kilim Mat at (N-1, N-1)
@@ -427,19 +457,20 @@ export class CafeRenderer {
 
   drawWalls(N, game) {
     const ctx = this.ctx;
+    const th = game.currentTheme;
     const wallH = this.tileH * 2.45;
     const top = this.gridToScreen(0, 0);
     const leftCorner = this.gridToScreen(0, N);
     const rightCorner = this.gridToScreen(N, 0);
 
-    // Left Back Wall (Upper Cream Plaster + Lower Mahogany Wood Lambri)
+    // Left Back Wall (Theme-aware Upper + Lower Wood Lambri)
     const wainscotH = wallH * 0.42;
     this.drawQuad(
       top,
       leftCorner,
       { x: leftCorner.x, y: leftCorner.y - wallH },
       { x: top.x, y: top.y - wallH },
-      '#c8a986',
+      th.wallTopL,
       '#3a2013',
       2
     );
@@ -448,18 +479,18 @@ export class CafeRenderer {
       leftCorner,
       { x: leftCorner.x, y: leftCorner.y - wainscotH },
       { x: top.x, y: top.y - wainscotH },
-      '#58321e',
+      th.wainscotL,
       '#361c10',
       1.5
     );
 
-    // Right Back Wall (Upper Warm Cream + Lower Walnut Wood Lambri)
+    // Right Back Wall (Theme-aware Upper + Lower Wood Lambri)
     this.drawQuad(
       top,
       rightCorner,
       { x: rightCorner.x, y: rightCorner.y - wallH },
       { x: top.x, y: top.y - wallH },
-      '#d8bc99',
+      th.wallTopR,
       '#3a2013',
       2
     );
@@ -468,7 +499,7 @@ export class CafeRenderer {
       rightCorner,
       { x: rightCorner.x, y: rightCorner.y - wainscotH },
       { x: top.x, y: top.y - wainscotH },
-      '#6b3f26',
+      th.wainscotR,
       '#361c10',
       1.5
     );
@@ -565,7 +596,7 @@ export class CafeRenderer {
     ctx.fillStyle = '#fde047';
     ctx.font = '900 12.5px Segoe UI';
     ctx.textAlign = 'center';
-    ctx.fillText('☕ OzCafe Kıraathane', signPos.x, sy + 19.5);
+    ctx.fillText(th.signTitle, signPos.x, sy + 19.5);
     ctx.restore();
   }
 
@@ -877,6 +908,37 @@ export class CafeRenderer {
         ctx.textAlign = 'center';
         ctx.fillText('🫖', p.x, cy - 4);
       }
+    } else if (obj.itemId === 'decor_tv') {
+      // Dev Ekran Kıraathane TV (Live Derby Pitch during Match Day!)
+      this.drawIsoBox(p.x, cy, w * 0.65, h * 0.65, 14, '#334155', '#1e293b', '#0f172a');
+      // Stand & Flatscreen TV
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = game.matchDayTimer > 0 ? '#22c55e' : '#64748b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(p.x - 24, cy - 42, 48, 28, 4);
+      ctx.fill();
+      ctx.stroke();
+      // Live pitch screen
+      ctx.fillStyle = game.matchDayTimer > 0 ? '#16a34a' : '#1e3a5f';
+      ctx.fillRect(p.x - 21, cy - 39, 42, 22);
+      if (game.matchDayTimer > 0) {
+        // Animated football dot & live score
+        const bx = p.x + Math.sin(game.time * 4) * 12;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(bx, cy - 28, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.font = '900 8px Segoe UI';
+        ctx.textAlign = 'center';
+        ctx.fillText(`⚽ ${game.matchScore.home}-${game.matchScore.away}`, p.x, cy - 20);
+      } else {
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '800 8px Segoe UI';
+        ctx.textAlign = 'center';
+        ctx.fillText('📺 TV', p.x, cy - 25);
+      }
     } else if (obj.itemId === 'decor_jukebox') {
       // Vintage Glowing Wurlitzer Jukebox
       this.drawIsoBox(p.x, cy, w * 0.68, h * 0.68, 28, '#7c2d12', '#451a03', '#5c2d0c');
@@ -994,6 +1056,22 @@ export class CafeRenderer {
       ctx.fillRect(x - 16, y - 48, 32, 5);
       ctx.fillStyle = '#22c55e';
       ctx.fillRect(x - 15, y - 47, 30 * pct, 3);
+      if (c.chatter) {
+        ctx.save();
+        ctx.font = '700 10.5px Segoe UI';
+        const tw = Math.min(150, ctx.measureText(c.chatter).width + 14);
+        ctx.fillStyle = 'rgba(255, 251, 235, 0.95)';
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(x - tw * 0.5, y - 70, tw, 18, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#29150c';
+        ctx.textAlign = 'center';
+        ctx.fillText(c.chatter, x, y - 57.5);
+        ctx.restore();
+      }
     } else if (c.wantedIcon) {
       ctx.fillStyle = 'rgba(255,255,255,0.94)';
       ctx.beginPath();
@@ -1033,5 +1111,64 @@ export class CafeRenderer {
     ctx.font = '14px Segoe UI';
     ctx.textAlign = 'center';
     ctx.fillText(s.icon, x, y - 39);
+  }
+
+  drawCat(cat, game) {
+    const ctx = this.ctx;
+    const p = this.gridToScreen(cat.gx, cat.gy);
+    const bob = cat.wait <= 0 ? Math.abs(Math.sin(cat.anim * 10)) * 2.5 : 0;
+    const x = p.x;
+    const y = p.y + this.tileH * 0.5 - bob;
+
+    // Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.24)';
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y + this.tileH * 0.54, 9, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Animated wagging tail
+    ctx.strokeStyle = '#ea580c';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(x - 8, y - 4);
+    ctx.quadraticCurveTo(x - 14, y - 12 + Math.sin(game.time * 6) * 3, x - 11, y - 16);
+    ctx.stroke();
+
+    // Ginger tabby body
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.ellipse(x, y - 5, 9, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Head & pointy ears
+    ctx.fillStyle = '#fb923c';
+    ctx.beginPath();
+    ctx.arc(x + 7, y - 10, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 3, y - 14);
+    ctx.lineTo(x + 5, y - 19);
+    ctx.lineTo(x + 7, y - 15);
+    ctx.moveTo(x + 8, y - 15);
+    ctx.lineTo(x + 11, y - 19);
+    ctx.lineTo(x + 12, y - 13);
+    ctx.fill();
+  }
+
+  drawRain(game) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.32)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    const t = game.time * 420;
+    for (let i = 0; i < 42; i++) {
+      const rx = ((i * 97 + t * 0.35) % (this.w + 80)) - 40;
+      const ry = (i * 61 + t) % (this.h + 40);
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 7, ry + 18);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
 }
