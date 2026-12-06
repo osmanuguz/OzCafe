@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>OzCafe — Şefin Kafe İmparatorluğu</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- ÜST HUD ÇUBUĞU -->
+    <header class="hud-bar">
+      <div class="hud-left">
+        <div class="brand-badge">
+          <span class="brand-icon">☕</span>
+          <div>
+            <div class="brand-name">OzCafe</div>
+            <div class="brand-sub" id="cafeRankText">Butik Kafe • Seviye 1</div>
+          </div>
+        </div>
+        <div class="xp-wrap" title="Seviye İlerlemesi">
+          <div class="xp-label"><span>Lv.<strong id="hudLevel">1</strong></span><span id="hudXpText">0/100 XP</span></div>
+          <div class="bar-track"><div id="hudXpFill" class="bar-fill xp-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="stat-pill gold"><span>🪙</span><strong id="hudCoins">350</strong></div>
+        <div class="stat-pill gem"><span>💎</span><strong id="hudGems">12</strong></div>
+        <div class="stat-pill pop"><span>⭐</span><strong id="hudPop">15</strong></div>
+        <div class="stat-pill hype" title="Kafe Partisi Barı">
+          <span>🎉</span>
+          <div class="mini-track"><div id="hudHypeFill" class="mini-fill"></div></div>
+          <strong id="hudHypeText">0%</strong>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btnParty" class="hud-btn party-btn hidden" title="Kafe Partisini Başlat!">🎉 PARTİ!</button>
+        <button id="btnSpeed" class="hud-btn" title="Oyun Hızı">1x</button>
+        <button id="btnSound" class="hud-btn" title="Ses Aç/Kapat">🔊</button>
+        <button id="btnSaveInfo" class="hud-btn" title="Kaydet">💾</button>
+      </div>
+    </header>
+
+    <!-- YERLEŞTİRME MODU BANNER'I -->
+    <div id="placementBanner" class="placement-banner hidden">
+      <span id="placementText">Yerleştirilecek eşyayı seçtiğiniz boş kareye dokunun</span>
+      <button id="btnCancelPlace" class="btn-cancel-place">İptal (Esc)</button>
+    </div>
+
+    <!-- ANA OYUN TUVALİ -->
+    <main class="canvas-stage">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- HIZLI DURUM BİLDİRİMİ -->
+      <div id="toast" class="toast hidden"></div>
+
+      <!-- KATERİNG / VIP BİLDİRİM ROZETİ -->
+      <div id="partyBanner" class="party-banner hidden">
+        🎉 KAFE PARTİSİ AKTİF! 2x Bahşiş &amp; Hızlı Müşteri Akını (<span id="partyTimer">20</span>s)
+      </div>
+    </main>
+
+    <!-- ALT KONTROL ÇUBUĞU (CAFELAND TARZI) -->
+    <nav class="bottom-dock">
+      <button class="dock-btn" data-modal="recipes">
+        <span class="dock-ico">🍳</span>
+        <span>Tarifler</span>
+      </button>
+      <button class="dock-btn" data-modal="shop">
+        <span class="dock-ico">🛋️</span>
+        <span>Mağaza</span>
+      </button>
+      <button class="dock-btn" data-modal="staff">
+        <span class="dock-ico">👨‍🍳</span>
+        <span>Personel</span>
+      </button>
+      <button class="dock-btn" data-modal="catering">
+        <span class="dock-ico">🚚</span>
+        <span>Sipariş</span>
+        <span id="cateringBadge" class="dock-badge hidden">!</span>
+      </button>
+      <button class="dock-btn" data-modal="quests">
+        <span class="dock-ico">🏆</span>
+        <span>Görevler</span>
+        <span id="questBadge" class="dock-badge hidden">1</span>
+      </button>
+      <button class="dock-btn" data-modal="expand">
+        <span class="dock-ico">📐</span>
+        <span>Büyüt</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- GENEL MODAL -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="modalTitle">Menü</h2>
+        <button id="modalClose" class="modal-close" aria-label="Kapat">&times;</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
