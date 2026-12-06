@@ -1,10 +1,12 @@
 import { getRecipeById, getShopItemById } from './data.js';
 import { jukebox } from './music.js';
+import { createMaterialLibrary } from './textures.js';
 
 export class CafeRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false });
+    this.mat = createMaterialLibrary(this.ctx);
     this.tileW = 74;
     this.tileH = 37;
     this.originX = 0;
@@ -295,9 +297,9 @@ export class CafeRenderer {
       ctx.fill();
     }
 
-    // Full endless neighborhood ground (covers entire canvas seamlessly — no diagonal edge cutoff!)
+    // Full endless textured neighborhood ground (zero-lag CanvasPattern grass!)
     const INF = 30;
-    ctx.fillStyle = isSunny ? '#497343' : '#2c4730';
+    ctx.fillStyle = isSunny ? this.mat.grassSunny : this.mat.grassEvening;
     ctx.fillRect(0, 0, this.w, this.h);
 
     // Subtle upper evening/day sky glow strip at very top (behind far rooftops)
@@ -315,20 +317,20 @@ export class CafeRenderer {
     ctx.fillStyle = topSky;
     ctx.fillRect(0, 0, this.w, Math.max(90, this.h * 0.22));
 
-    // BACK PARALLEL CITY STREETS (creates a true endless Istanbul neighborhood grid!)
+    // BACK PARALLEL CITY STREETS (textured asphalt)
     this.drawQuad(
       this.gridToScreen(-INF, -6.4),
       this.gridToScreen(N + INF, -6.4),
       this.gridToScreen(N + INF, -4.3),
       this.gridToScreen(-INF, -4.3),
-      '#2c3037'
+      this.mat.asphalt
     );
     this.drawQuad(
       this.gridToScreen(-6.4, -INF),
       this.gridToScreen(-4.3, -INF),
       this.gridToScreen(-4.3, N + INF),
       this.gridToScreen(-6.4, N + INF),
-      '#30353d'
+      this.mat.asphalt
     );
     // Dashed lane markings on the back parallel avenues
     ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
@@ -348,20 +350,20 @@ export class CafeRenderer {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Endless Stone Sidewalks strictly along both sides of the main avenues
+    // Endless Textured Granite Sidewalks strictly along both sides of the main avenues
     this.drawQuad(
       this.gridToScreen(-INF, N),
       this.gridToScreen(N + 1.4, N),
       this.gridToScreen(N + 1.4, N + 1.5),
       this.gridToScreen(-INF, N + 1.5),
-      '#9b9488'
+      this.mat.sidewalk
     );
     this.drawQuad(
       this.gridToScreen(N, -INF),
       this.gridToScreen(N + 1.4, -INF),
       this.gridToScreen(N + 1.4, N + 1.5),
       this.gridToScreen(N, N + 1.5),
-      '#9b9488'
+      this.mat.sidewalk
     );
     // Far-side sidewalks across the main intersection
     this.drawQuad(
@@ -369,14 +371,14 @@ export class CafeRenderer {
       this.gridToScreen(N + INF, N + 3.9),
       this.gridToScreen(N + INF, N + 5.1),
       this.gridToScreen(-INF, N + 5.1),
-      '#8f887d'
+      this.mat.sidewalk
     );
     this.drawQuad(
       this.gridToScreen(N + 3.8, -INF),
       this.gridToScreen(N + 5.0, -INF),
       this.gridToScreen(N + 5.0, N + INF),
       this.gridToScreen(N + 3.8, N + INF),
-      '#8f887d'
+      this.mat.sidewalk
     );
 
     // Sidewalk stone tile lines around the cafe
@@ -398,23 +400,34 @@ export class CafeRenderer {
       ctx.stroke();
     }
 
-    // ENDLESS MAIN ASPHALT BOULEVARD (extends past both screen edges)
+    // ENDLESS MAIN ASPHALT BOULEVARD (textured real aggregate asphalt!)
     this.drawQuad(
       this.gridToScreen(-INF, N + 1.5),
       this.gridToScreen(N + INF, N + 1.5),
       this.gridToScreen(N + INF, N + 3.9),
       this.gridToScreen(-INF, N + 3.9),
-      '#2d3138'
+      this.mat.asphalt
     );
 
-    // ENDLESS CROSS AVENUE (full 4-way city intersection extending past all edges)
+    // ENDLESS CROSS AVENUE (textured real aggregate asphalt!)
     this.drawQuad(
       this.gridToScreen(N + 1.4, -INF),
       this.gridToScreen(N + 3.8, -INF),
       this.gridToScreen(N + 3.8, N + INF),
       this.gridToScreen(N + 1.4, N + INF),
-      '#31363e'
+      this.mat.asphalt
     );
+
+    // Glossy wet-asphalt reflection sheen when raining
+    if (isRain) {
+      this.drawQuad(
+        this.gridToScreen(-INF, N + 1.5),
+        this.gridToScreen(N + INF, N + 1.5),
+        this.gridToScreen(N + INF, N + 3.9),
+        this.gridToScreen(-INF, N + 3.9),
+        'rgba(125, 211, 252, 0.08)'
+      );
+    }
 
     // Endless Raised Curbstones (drawn BEFORE houses so roofs are never crossed!)
     this.drawQuad(
@@ -635,10 +648,10 @@ export class CafeRenderer {
     const ridgeA = { x: (rTop.x + rLeft.x) * 0.5, y: (rTop.y + rLeft.y) * 0.5 - roofPeakH };
     const ridgeB = { x: (rRight.x + rBot.x) * 0.5, y: (rRight.y + rBot.y) * 0.5 - roofPeakH };
 
-    // Back roof slope
-    this.drawQuad(rTop, rRight, ridgeB, ridgeA, '#7c2d12', '#431407', 1);
-    // Front roof slope
-    this.drawQuad(rLeft, rBot, ridgeB, ridgeA, pal.roof, '#431407', 1.2);
+    // Back roof slope (real Ottoman clay roof tile texture!)
+    this.drawQuad(rTop, rRight, ridgeB, ridgeA, '#6e250e', '#431407', 1);
+    // Front roof slope with textured clay tiles
+    this.drawQuad(rLeft, rBot, ridgeB, ridgeA, this.mat.roofTile, '#431407', 1.2);
     // Right gable triangle
     ctx.beginPath();
     ctx.moveTo(rBot.x, rBot.y);
@@ -694,13 +707,18 @@ export class CafeRenderer {
         let col;
         if (isKitchen) {
           col = even ? th.kitchenA : th.kitchenB;
+        } else if (th.id === 'kiraathane') {
+          col = this.mat.walnut;
         } else {
           col = even ? th.floorA : th.floorB;
         }
 
         // Entrance Turkish Kilim Mat at (N-1, N-1)
         const isEntrance = gx === N - 1 && gy === N - 1;
-        this.drawDiamond(p.x, p.y, this.tileW, this.tileH, col, 'rgba(42, 22, 10, 0.26)', 1);
+        this.drawDiamond(p.x, p.y, this.tileW, this.tileH, col, 'rgba(38, 18, 8, 0.28)', 1);
+        if (!isKitchen && th.id === 'kiraathane' && !even) {
+          this.drawDiamond(p.x, p.y, this.tileW, this.tileH, 'rgba(28, 12, 4, 0.1)');
+        }
 
         // Parquet wood grain subtle highlight
         if (!isKitchen && !isEntrance) {
@@ -721,6 +739,32 @@ export class CafeRenderer {
         }
       }
     }
+
+    // Ambient Occlusion Contact Shadow along interior base of both back walls + Window Light Spills
+    const topC = this.gridToScreen(0, 0);
+    const leftC = this.gridToScreen(0, N);
+    const rightC = this.gridToScreen(N, 0);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(20, 10, 4, 0.34)';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(leftC.x, leftC.y);
+    ctx.lineTo(topC.x, topC.y);
+    ctx.lineTo(rightC.x, rightC.y);
+    ctx.stroke();
+
+    // Subtle warm sunlight/evening light spills on the parquet floor from the 3 left windows
+    for (const wy of [N * 0.22, N * 0.52, N * 0.8]) {
+      const sp = this.gridToScreen(0.55, wy);
+      const wg = ctx.createRadialGradient(sp.x, sp.y + 8, 4, sp.x + 14, sp.y + 12, this.tileW * 0.95);
+      wg.addColorStop(0, game.weather === 'sunny' ? 'rgba(254, 249, 195, 0.22)' : 'rgba(251, 191, 36, 0.14)');
+      wg.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.arc(sp.x + 14, sp.y + 12, this.tileW * 0.95, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   drawWalls(N, game) {
@@ -731,14 +775,14 @@ export class CafeRenderer {
     const leftCorner = this.gridToScreen(0, N);
     const rightCorner = this.gridToScreen(N, 0);
 
-    // Left Back Wall (Theme-aware Upper + Lower Wood Lambri)
+    // Left Back Wall (Textured Plaster + Mahogany Wood Lambri)
     const wainscotH = wallH * 0.42;
     this.drawQuad(
       top,
       leftCorner,
       { x: leftCorner.x, y: leftCorner.y - wallH },
       { x: top.x, y: top.y - wallH },
-      th.wallTopL,
+      th.id === 'kiraathane' ? this.mat.plaster : th.wallTopL,
       '#3a2013',
       2
     );
@@ -747,18 +791,18 @@ export class CafeRenderer {
       leftCorner,
       { x: leftCorner.x, y: leftCorner.y - wainscotH },
       { x: top.x, y: top.y - wainscotH },
-      th.wainscotL,
+      th.id === 'kiraathane' ? this.mat.mahogany : th.wainscotL,
       '#361c10',
       1.5
     );
 
-    // Right Back Wall (Theme-aware Upper + Lower Wood Lambri)
+    // Right Back Wall (Textured Plaster + Mahogany Wood Lambri)
     this.drawQuad(
       top,
       rightCorner,
       { x: rightCorner.x, y: rightCorner.y - wallH },
       { x: top.x, y: top.y - wallH },
-      th.wallTopR,
+      th.id === 'kiraathane' ? this.mat.plaster : th.wallTopR,
       '#3a2013',
       2
     );
@@ -767,7 +811,7 @@ export class CafeRenderer {
       rightCorner,
       { x: rightCorner.x, y: rightCorner.y - wainscotH },
       { x: top.x, y: top.y - wainscotH },
-      th.wainscotR,
+      th.id === 'kiraathane' ? this.mat.mahogany : th.wainscotR,
       '#361c10',
       1.5
     );
@@ -1107,21 +1151,56 @@ export class CafeRenderer {
   }
 
   drawWarmCeilingLights(N, game) {
-    // Subtle warm amber brass pendant light pools (very fast radial gradients)
+    // Hanging Brass Edison Pendant Lamps + Volumetric Warm Light Pools + Cinematic Vignette
     const ctx = this.ctx;
     const spots = [
-      this.gridToScreen(N * 0.35, N * 0.52),
-      this.gridToScreen(N * 0.68, N * 0.56),
+      this.gridToScreen(N * 0.34, N * 0.48),
+      this.gridToScreen(N * 0.66, N * 0.56),
+      this.gridToScreen(N * 0.46, N * 0.72),
     ];
     for (const sp of spots) {
-      const grad = ctx.createRadialGradient(sp.x, sp.y + 8, 4, sp.x, sp.y + 8, this.tileW * 1.45);
-      grad.addColorStop(0, 'rgba(253, 211, 107, 0.14)');
+      // Soft golden pool on floor & tables
+      const grad = ctx.createRadialGradient(sp.x, sp.y + 8, 4, sp.x, sp.y + 8, this.tileW * 1.55);
+      grad.addColorStop(0, 'rgba(253, 211, 107, 0.19)');
+      grad.addColorStop(0.5, 'rgba(251, 191, 36, 0.07)');
       grad.addColorStop(1, 'rgba(253, 211, 107, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(sp.x, sp.y + 8, this.tileW * 1.45, 0, Math.PI * 2);
+      ctx.arc(sp.x, sp.y + 8, this.tileW * 1.55, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle brass pendant dome + warm Edison bulb suspended overhead
+      const ly = sp.y - 62;
+      ctx.strokeStyle = 'rgba(69, 26, 3, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(sp.x, ly - 24);
+      ctx.lineTo(sp.x, ly);
+      ctx.stroke();
+
+      ctx.fillStyle = '#b45309';
+      ctx.beginPath();
+      ctx.arc(sp.x, ly + 2, 7.5, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(sp.x, ly + 3.5, 3, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    // Subtle cinematic vignette around viewport edges for rich atmospheric depth
+    const vig = ctx.createRadialGradient(
+      this.w * 0.5,
+      this.h * 0.5,
+      Math.min(this.w, this.h) * 0.36,
+      this.w * 0.5,
+      this.h * 0.5,
+      Math.max(this.w, this.h) * 0.75
+    );
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, game.weather === 'sunny' ? 'rgba(15, 23, 42, 0.14)' : 'rgba(10, 8, 16, 0.32)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, this.w, this.h);
   }
 
   drawTree(pos, scale = 1) {
@@ -1609,9 +1688,9 @@ export class CafeRenderer {
       // Floor shadow + 4 tapered mahogany table legs
       this.drawTableLegs(p.x, cy, tw, th, 14, '#3d1c07');
 
-      // Thin beveled mahogany tabletop rim + billiard green felt
+      // Thin beveled mahogany tabletop rim + textured woven billiard green felt
       this.drawIsoBox(p.x, cy - 12, tw, th, 5, '#5c2d0c', '#3d1c07', '#4d2309');
-      this.drawDiamond(p.x, cy - 16, tw * 0.8, th * 0.8, '#15803d', '#14532d', 1.2);
+      this.drawDiamond(p.x, cy - 16, tw * 0.8, th * 0.8, this.mat.greenFelt, '#14532d', 1.2);
 
       // 4 Miniature Wooden Okey Racks + Ivory Tiles + 4 Ince Belli Tea Glasses
       ctx.fillStyle = '#d97706';
