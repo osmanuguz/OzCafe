@@ -71,9 +71,10 @@ export class OzCafeGame {
     if (!this.state.cateringOrder) {
       this._generateCateringOrder();
     }
-    // Welcome initial guests so the kıraathane feels alive immediately
-    this._trySpawnCustomer();
-    this._trySpawnCustomer();
+    // Welcome initial guests so the kıraathane is visibly bustling from second 1
+    this._trySpawnCustomer(true);
+    this._trySpawnCustomer(true);
+    this._trySpawnCustomer(false);
   }
 
   _createDefaultState() {
@@ -295,9 +296,13 @@ export class OzCafeGame {
         ...parsed,
         stats: { ...this._createDefaultState().stats, ...(parsed.stats || {}) },
       };
-      // Clear transient occupancy so reloaded tables are usable
+      // Clear transient occupancy & dirty flags so reloaded cafe immediately welcomes guests
       for (const o of this.state.objects) {
-        if (o.type === 'table' || o.type === 'game_table') o.occupiedBy = null;
+        if (o.type === 'table' || o.type === 'game_table') {
+          o.occupiedBy = null;
+          o.dirty = false;
+          o.dirtyTimer = 0;
+        }
       }
       // Migrate older saves so returning players also get the green-felt game table & jukebox
       if (!this.state.objects.some((o) => o.type === 'game_table')) {
@@ -345,7 +350,10 @@ export class OzCafeGame {
       { role: 'barista', icon: '👩‍🍳', gx: 3, gy: 1 },
       { role: 'chef', icon: '👨‍🍳', gx: 1, gy: 1 },
     ];
-    this.staffAgents = [];
+    // Always have the friendly Kıraathane Çaycı Usta tending the kitchen
+    this.staffAgents = [
+      { role: 'owner', icon: '🫖', gx: 2.2, gy: 1.1, tx: 2.2, ty: 1.1, anim: 0, cooldown: 2.0 },
+    ];
     for (const r of roles) {
       if ((this.state.staff[r.role] || 0) > 0) {
         this.staffAgents.push({
@@ -806,6 +814,17 @@ export class OzCafeGame {
       }
     }
 
+    // Auto-clean dirty tables after 8s so customer flow NEVER stalls empty
+    for (const obj of this.state.objects) {
+      if ((obj.type === 'table' || obj.type === 'game_table') && obj.dirty) {
+        obj.dirtyTimer = (obj.dirtyTimer || 0) + dt;
+        if (obj.dirtyTimer >= 8) {
+          obj.dirty = false;
+          obj.dirtyTimer = 0;
+        }
+      }
+    }
+
     // Spawn customers steadily
     const maxCust = Math.min(
       14,
@@ -879,7 +898,7 @@ export class OzCafeGame {
     }
   }
 
-  _trySpawnCustomer() {
+  _trySpawnCustomer(startSeated = false) {
     const stockedCounters = this.state.objects.filter(
       (o) => o.type === 'counter' && o.dishId && o.portions > 0
     );
@@ -920,16 +939,18 @@ export class OzCafeGame {
       hair: hairs[Math.floor(Math.random() * hairs.length)],
       mustache: Math.random() < 0.32,
       hat: archetype.hat,
-      gx: N - 0.6,
-      gy: N + 0.55,
-      state: counter && rec ? 'to_counter' : 'to_table',
+      gx: startSeated ? table.gx : N - 0.6,
+      gy: startSeated ? table.gy + 0.35 : N + 0.55,
+      state: startSeated ? 'eating' : counter && rec ? 'to_counter' : 'to_table',
       counterId: counter ? counter.id : null,
       tableId: table.id,
       recipeId: rec ? rec.id : 'cay',
-      wantedIcon: rec ? rec.icon : table.type === 'game_table' ? '🎲' : '🫖',
+      wantedIcon: startSeated ? null : rec ? rec.icon : table.type === 'game_table' ? '🎲' : '🫖',
+      chatter: startSeated ? CUSTOMER_CHATTER[Math.floor(Math.random() * CUSTOMER_CHATTER.length)] : null,
+      chatterTimer: startSeated ? 4.0 : 0,
       carrying: false,
       eatElapsed: 0,
-      eatDuration: 4.5 + Math.random() * 2.5,
+      eatDuration: 5.5 + Math.random() * 3.0,
       anim: 0,
     });
   }
