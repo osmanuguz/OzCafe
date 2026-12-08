@@ -3,6 +3,15 @@ import { OzCafeGame } from './game.js';
 import { jukebox } from './music.js';
 import { CafeRenderer } from './renderer.js';
 import { CafeUI } from './ui.js';
+import {
+  loadRecords,
+  saveRecords,
+  syncRecordsFromGame,
+  evaluateAchievements,
+  claimAchievement,
+  exportAllSaveData,
+  importAllSaveData,
+} from './progression.js';
 
 const canvas = document.getElementById('gameCanvas');
 const renderer = new CafeRenderer(canvas);
@@ -89,6 +98,109 @@ document.getElementById('btnRejectSong')?.addEventListener('click', () => {
 document.getElementById('btnSaveInfo').addEventListener('click', () => {
   sfx.pop();
   game.save(true);
+});
+
+// Başarımlar, Rekorlar ve Kayıt Yedekleme Modalı
+function openRecordsModal() {
+  let records = syncRecordsFromGame(game, loadRecords());
+  saveRecords(records);
+  const list = evaluateAchievements(records);
+
+  const modalTitle = document.getElementById('modalTitle');
+  const modalBody = document.getElementById('modalBody');
+  const backdrop = document.getElementById('modalBackdrop');
+  modalTitle.textContent = '🏅 Başarımlar, Rekorlar & Yedek';
+
+  modalBody.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:14px;">
+      <div style="background:rgba(255,255,255,0.06);padding:10px;border-radius:10px;text-align:center;">
+        <div style="font-size:11px;opacity:.75;">En Yüksek Kasa</div>
+        <div style="font-size:18px;font-weight:700;color:#fbbf24;">🪙 ${records.maxCoins}</div>
+      </div>
+      <div style="background:rgba(255,255,255,0.06);padding:10px;border-radius:10px;text-align:center;">
+        <div style="font-size:11px;opacity:.75;">En Yüksek Popülerlik</div>
+        <div style="font-size:18px;font-weight:700;color:#38bdf8;">⭐ ${records.maxPop}</div>
+      </div>
+      <div style="background:rgba(255,255,255,0.06);padding:10px;border-radius:10px;text-align:center;">
+        <div style="font-size:11px;opacity:.75;">En Yüksek Seviye</div>
+        <div style="font-size:18px;font-weight:700;color:#4ade80;">Lv.${records.level}</div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+      ${list
+        .map(
+          (a) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(255,255,255,0.05);padding:10px;border-radius:10px;">
+          <div>
+            <div style="font-weight:700;">${a.icon} ${a.title} <span style="font-size:11px;opacity:.7;">(${Math.min(a.current, a.target)}/${a.target})</span></div>
+            <div style="font-size:12px;opacity:.8;">${a.desc} • Ödül: +${a.rewardCoins} 🪙 +${a.rewardGems} 💎</div>
+          </div>
+          ${
+            a.claimed
+              ? '<span style="font-size:12px;color:#4ade80;font-weight:700;">✅ Alındı</span>'
+              : a.unlocked
+              ? `<button class="hud-btn" data-claim-ach="${a.id}" style="background:#16a34a;color:#fff;">Ödülü Al</button>`
+              : `<span style="font-size:12px;opacity:.6;">%${a.pct}</span>`
+          }
+        </div>`
+        )
+        .join('')}
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,0.1);padding-top:12px;">
+      <button id="btnExportSave" class="hud-btn">⬇️ Kaydı JSON İndir</button>
+      <button id="btnImportSave" class="hud-btn">⬆️ Yedekten Yükle</button>
+    </div>
+  `;
+
+  modalBody.querySelectorAll('[data-claim-ach]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const res = claimAchievement(records, btn.dataset.claimAch);
+      if (res.ok) {
+        records = res.records;
+        saveRecords(records);
+        game.coins += res.rewardCoins;
+        game.gems += res.rewardGems;
+        game.save(false);
+        ui.updateHud(game);
+        ui.showToast(`🏅 Başarım ödülü alındı: +${res.rewardCoins} 🪙, +${res.rewardGems} 💎`);
+        openRecordsModal();
+      }
+    });
+  });
+
+  modalBody.querySelector('#btnExportSave')?.addEventListener('click', () => {
+    const blob = new Blob([exportAllSaveData()], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `ozcafe-yedek-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    ui.showToast('💾 OzCafe yedeği indirildi!');
+  });
+
+  modalBody.querySelector('#btnImportSave')?.addEventListener('click', () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+    input.onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        importAllSaveData(await file.text());
+        ui.showToast('✅ Yedek yüklendi, sayfa yenileniyor...');
+        setTimeout(() => location.reload(), 700);
+      } catch {
+        ui.showToast('❌ Geçersiz yedek dosyası!');
+      }
+    };
+    input.click();
+  });
+
+  backdrop.classList.remove('hidden');
+}
+
+document.getElementById('btnRecords')?.addEventListener('click', () => {
+  sfx.pop();
+  openRecordsModal();
 });
 
 // Modal closing
