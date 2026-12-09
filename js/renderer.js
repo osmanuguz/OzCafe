@@ -1671,6 +1671,41 @@ export class CafeRenderer {
         ctx.font = '800 10px Segoe UI';
         ctx.fillText(`x${obj.portions}`, p.x + 22, cy - 16);
       }
+    } else if (obj.type === 'register') {
+      // 2.5D Ahşap Kasa Tezgâhı + Yazar Kasa
+      this.drawIsoBox(p.x, cy, w, h, 21, '#e7d5bc', '#8c522b', '#6b3b1d');
+      // Kasa gövdesi (koyu metalik + pirinç detay)
+      this.drawIsoBox(p.x, cy - 21, w * 0.62, h * 0.62, 12, '#334155', '#1e293b', '#0f172a', '#f59e0b');
+      // Dijital yeşil fiyat ekranı
+      ctx.fillStyle = '#052e16';
+      ctx.beginPath();
+      ctx.roundRect(p.x - 13, cy - 41, 26, 11, 3);
+      ctx.fill();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = '#4ade80';
+      ctx.font = '800 8px monospace';
+      ctx.textAlign = 'center';
+      const pending = Math.floor(obj.pendingCoins || 0);
+      ctx.fillText(pending > 0 ? `${pending}₺` : 'KASA', p.x, cy - 33);
+      // Beyaz fiş rulosu
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(p.x + 7, cy - 46, 5, 8);
+      // Biriken nakit rozeti (zıplayan altın kapsül)
+      if (pending > 0) {
+        const bob = Math.sin(game.time * 5) * 3;
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath();
+        ctx.roundRect(p.x - 24, cy - 64 + bob, 48, 17, 8);
+        ctx.fill();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.font = '800 10px Segoe UI';
+        ctx.fillText(`🪙+${pending}`, p.x, cy - 52 + bob);
+      }
     } else if (obj.type === 'game_table') {
       // REALISTIC 4-LEGGED, 4-CHAIR GREEN-FELT TURKISH OKEY TABLE!
       const tw = w * 0.92;

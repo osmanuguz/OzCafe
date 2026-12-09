@@ -21,6 +21,7 @@ export const SHOP_ITEMS = [
   { id: 'stove', name: 'Profesyonel Ocak', icon: '🍳', type: 'stove', price: 140, pop: 4, desc: 'Yemek ve tatlı pişirme istasyonu.' },
   { id: 'espresso', name: 'Espresso Makinesi', icon: '☕', type: 'espresso', price: 160, pop: 5, desc: 'Kahve ve soğuk içecek istasyonu.' },
   { id: 'counter', name: 'Servis Tezgâhı', icon: '🍽️', type: 'counter', price: 110, pop: 3, desc: 'Pişen yemekleri müşterilere sunar.' },
+  { id: 'cash_register', name: 'Yazar Kasa', icon: '🧾', type: 'register', price: 150, pop: 10, desc: 'Müşteri ödemelerinden +%25 kasa primi biriktirir; tıklayıp tahsil et!' },
   { id: 'table_wood', name: 'Ahşap Kafe Masası', icon: '🪑', type: 'table', price: 95, pop: 4, tipBonus: 0, desc: 'Müşterilerin oturup yediği sıcak masa.' },
   { id: 'table_game', name: 'Yeşil Çuhalı Oyun Masası', icon: '🎲', type: 'game_table', price: 180, pop: 15, tipBonus: 0.2, desc: 'Okey, Pişti, UNO ve Tavla oynanabilen gerçek kıraathane masası!' },
   { id: 'decor_tv', name: 'Dev Ekran Kıraathane TV', icon: '📺', type: 'decor', price: 290, pop: 28, desc: 'Derbi Günü etkinliğini açar! Maç saatinde 2x bahşiş & kalabalık!' },

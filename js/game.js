@@ -69,6 +69,7 @@ export class OzCafeGame {
 
     this.state = this._createDefaultState();
     this.load();
+    this._ensureCashRegister();
     this._syncStaffAgents();
     if (!this.state.cateringOrder) {
       this._generateCateringOrder();
@@ -117,6 +118,7 @@ export class OzCafeGame {
         { id: 'o2', itemId: 'espresso', type: 'espresso', gx: 3, gy: 0, cooking: null },
         { id: 'o3', itemId: 'counter', type: 'counter', gx: 1, gy: 2, dishId: 'kruvasan', portions: 4 },
         { id: 'o4', itemId: 'counter', type: 'counter', gx: 3, gy: 2, dishId: 'turk_kahvesi', portions: 4 },
+        { id: 'o_kasa', itemId: 'cash_register', type: 'register', gx: 5, gy: 2, pendingCoins: 25 },
         { id: 'o5', itemId: 'table_wood', type: 'table', gx: 1, gy: 5, occupiedBy: null, dirty: false },
         { id: 'o6', itemId: 'table_game', type: 'game_table', gx: 3, gy: 5, occupiedBy: null, dirty: false },
         { id: 'o7', itemId: 'table_wood', type: 'table', gx: 5, gy: 4, occupiedBy: null, dirty: false },
@@ -124,6 +126,32 @@ export class OzCafeGame {
         { id: 'o9', itemId: 'decor_jukebox', type: 'decor', gx: 5, gy: 0 },
       ],
     };
+  }
+
+  _ensureCashRegister() {
+    if (!Array.isArray(this.state.objects)) return;
+    if (this.state.objects.some((o) => o.type === 'register')) return;
+    const candidates = [
+      [5, 2],
+      [4, 2],
+      [2, 2],
+      [0, 2],
+      [6, 2],
+      [4, 1],
+    ];
+    for (const [gx, gy] of candidates) {
+      if (this.canPlaceAt(gx, gy)) {
+        this.state.objects.push({
+          id: 'o_kasa_' + Date.now(),
+          itemId: 'cash_register',
+          type: 'register',
+          gx,
+          gy,
+          pendingCoins: 25,
+        });
+        break;
+      }
+    }
   }
 
   get popularity() {
@@ -613,6 +641,22 @@ export class OzCafeGame {
         this.onToast(`${rec?.icon || '🍽️'} ${rec?.name || 'Yemek'} — ${obj.portions} porsiyon hazır!`);
       } else {
         this.onToast('Boş servis tezgâhı. Ocak veya espresso makinesinden yemek pişir!');
+      }
+    } else if (obj.type === 'register') {
+      const pending = Math.floor(obj.pendingCoins || 0);
+      if (pending > 0) {
+        this.state.coins += pending;
+        obj.pendingCoins = 0;
+        const p = this.renderer.gridToScreen(obj.gx, obj.gy);
+        this.spawnFloat(`🧾 Kasa +${pending} 🪙`, p.x, p.y - 26, '#fde047');
+        this.addXp(4, p.x, p.y - 42);
+        sfx.coin();
+        this.onToast(`🧾 Kasadan +${pending} 🪙 tahsil edildi!`);
+        this.save(false);
+        this.onUIUpdate();
+      } else {
+        sfx.pop();
+        this.onToast('🧾 Yazar Kasa hazır! Müşteriler hesap ödedikçe +%25 kasa primi burada birikir.');
       }
     }
   }
@@ -1165,6 +1209,11 @@ export class OzCafeGame {
             this.state.coins += payout;
             const p = this.renderer.gridToScreen(c.gx, c.gy);
             this.spawnFloat(`+${payout} 🪙`, p.x, p.y - 24, '#fde047');
+            const reg = this.state.objects.find((o) => o.type === 'register');
+            if (reg) {
+              const registerBonus = Math.max(5, Math.round(payout * 0.25));
+              reg.pendingCoins = (reg.pendingCoins || 0) + registerBonus;
+            }
             sfx.coin();
           }
 
